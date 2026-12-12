@@ -19,7 +19,8 @@ const SESSION_DAYS = 30;
 const MAX_SAVE_BYTES = 300_000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-const pool = new pg.Pool({ connectionString: DB_URL, max: 10 });
+const ON_VERCEL = Boolean(process.env.VERCEL);
+const pool = new pg.Pool({ connectionString: DB_URL, max: ON_VERCEL ? 3 : 10 });
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -541,13 +542,19 @@ app.use((error, _req, res, _next) => {
   res.status(500).json({ error: 'server_error' });
 });
 
-migrate()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`AetherType API on http://127.0.0.1:${PORT} (google ${GOOGLE_ID ? 'on' : 'off'})`);
+// One migration per process; the Vercel function awaits it before serving a request.
+export const ready = migrate();
+export default app;
+
+if (!ON_VERCEL) {
+  ready
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`AetherType API on http://127.0.0.1:${PORT} (google ${GOOGLE_ID ? 'on' : 'off'})`);
+      });
+    })
+    .catch((error) => {
+      console.error('database migration failed', error);
+      process.exit(1);
     });
-  })
-  .catch((error) => {
-    console.error('database migration failed', error);
-    process.exit(1);
-  });
+}
