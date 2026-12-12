@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, type AccountUser, type SiteConfig } from '../lib/api';
+import { api, ApiError, type AccountUser, type SiteConfig } from '../lib/api';
+import { AuthModal } from '../components/AuthModal';
 
 export type AuthStatus = 'loading' | 'online' | 'offline';
 
@@ -9,12 +10,16 @@ interface AuthApi {
   config: SiteConfig;
   error: string | null;
   signIn: () => void;
+  signInWithGoogle: () => void;
+  loginWithPassword: (email: string, password: string) => Promise<void>;
+  registerWithPassword: (email: string, password: string, name: string) => Promise<void>;
+  closeAuth: () => void;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   clearError: () => void;
 }
 
-const DEFAULT_CONFIG: SiteConfig = { googleEnabled: false, announcement: '' };
+const DEFAULT_CONFIG: SiteConfig = { googleEnabled: false, passwordEnabled: true, announcement: '' };
 
 const AuthContext = createContext<AuthApi | null>(null);
 
@@ -27,11 +32,24 @@ const LOGIN_ERRORS: Record<string, string> = {
   email_unverified: 'อีเมล Google นี้ยังไม่ได้ยืนยัน',
 };
 
+const AUTH_FORM_ERRORS: Record<string, string> = {
+  invalid_email: 'รูปแบบอีเมลไม่ถูกต้อง',
+  weak_password: 'รหัสผ่านต้องยาว 8–128 ตัวอักษร',
+  email_taken: 'อีเมลนี้ถูกใช้สมัครแล้ว ลองเข้าสู่ระบบแทน',
+  email_reserved: 'อีเมลนี้สงวนไว้สำหรับเจ้าของระบบ (ใช้ล็อกอินด้วย Google เท่านั้น)',
+  invalid_credentials: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+  banned: 'บัญชีนี้ถูกระงับการใช้งาน',
+  rate_limited: 'ลองบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่',
+  server_error: 'เซิร์ฟเวอร์ขัดข้อง กรุณาลองใหม่',
+  database_unavailable: 'เซิร์ฟเวอร์ยังเชื่อมฐานข้อมูลไม่ได้',
+};
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<AccountUser | null>(null);
   const [config, setConfig] = useState<SiteConfig>(DEFAULT_CONFIG);
   const [error, setError] = useState<string | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -62,12 +80,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const signIn = useCallback(() => {
+    setError(null);
+    setAuthOpen(true);
+  }, []);
+
+  const closeAuth = useCallback(() => setAuthOpen(false), []);
+
+  const signInWithGoogle = useCallback(() => {
     if (!config.googleEnabled) {
-      setError('ยังไม่ได้ตั้งค่า Google OAuth — ใส่ GOOGLE_CLIENT_ID และ GOOGLE_CLIENT_SECRET ที่เซิร์ฟเวอร์');
+      setError('ยังไม่ได้ตั้งค่า Google OAuth บนเซิร์ฟเวอร์ — ใช้อีเมลและรหัสผ่านแทนได้');
       return;
     }
     api.loginWithGoogle();
   }, [config.googleEnabled]);
+
+  const loginWithPassword = useCallback(async (email: string, password: string) => {
+    const result = await api.login(email, password);
+    setUser(result.user);
+    setStatus('online');
+    setAuthOpen(false);
+  }, []);
+
+  const registerWithPassword = useCallback(async (email: string, password: string, name: string) => {
+    const result = await api.register(email, password, name);
+    setUser(result.user);
+    setStatus('online');
+    setAuthOpen(false);
+  }, []);
 
   const signOut = useCallback(async () => {
     try {
@@ -81,11 +120,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo<AuthApi>(
-    () => ({ status, user, config, error, signIn, signOut, refresh, clearError }),
-    [status, user, config, error, signIn, signOut, refresh, clearError],
+    () => ({
+      status, user, config, error, signIn, signInWithGoogle, loginWithPassword, registerWithPassword,
+      closeAuth, signOut, refresh, clearError,
+    }),
+    [status, user, config, error, signIn, signInWithGoogle, loginWithPassword, registerWithPassword, closeAuth, signOut, refresh, clearError],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      <AuthModal open={authOpen && !user} />
+    </AuthContext.Provider>
+  );
+}
+
+export function authErrorMessage(error: unknown): string {
+  const code = error instanceof ApiError ? error.code : '';
+  return AUTH_FORM_ERRORS[code] ?? 'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่';
 }
 
 export function useAuth(): AuthApi {

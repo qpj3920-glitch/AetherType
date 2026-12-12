@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS settings (
   value jsonb NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text;
 CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS save_board_idx ON saves(league, rp DESC);
 `;
@@ -199,6 +200,31 @@ async function audit(req, action, target, detail = {}) {
   );
 }
 
+
+const scrypt = (password, salt) =>
+  new Promise((resolve, reject) => {
+    crypto.scrypt(password, salt, 64, { N: 16384, r: 8, p: 1 }, (err, key) => (err ? reject(err) : resolve(key)));
+  });
+
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const key = await scrypt(password.normalize('NFKC'), salt);
+  return `scrypt$${salt.toString('base64url')}$${key.toString('base64url')}`;
+}
+
+async function verifyPassword(password, stored) {
+  const [scheme, saltB64, keyB64] = String(stored || '').split('$');
+  if (scheme !== 'scrypt' || !saltB64 || !keyB64) return false;
+  const expected = Buffer.from(keyB64, 'base64url');
+  const actual = await scrypt(password.normalize('NFKC'), Buffer.from(saltB64, 'base64url'));
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+
+// Burned when the email is unknown so login timing does not reveal which emails exist.
+const DUMMY_HASH = await hashPassword('aethertype-dummy-password');
+
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
+
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '1mb' }));
@@ -237,6 +263,7 @@ app.get('/api/config', async (_req, res) => {
   const { rows } = await pool.query(`SELECT value FROM settings WHERE key = 'announcement'`);
   res.json({
     googleEnabled: Boolean(GOOGLE_ID && GOOGLE_SECRET),
+    passwordEnabled: true,
     announcement: rows[0]?.value?.text ?? '',
   });
 });
@@ -295,6 +322,13 @@ app.get('/api/auth/google/callback', async (req, res) => {
 
     const email = String(payload.email).toLowerCase();
     const role = email === OWNER_EMAIL ? 'admin' : 'player';
+    // Same verified email as a password account: link it and drop the password, so whoever
+    // registered that address first (unverified) cannot keep access after the real owner signs in.
+    await pool.query(
+      `UPDATE users SET google_sub = $1, password_hash = NULL
+       WHERE lower(email) = $2 AND google_sub IS NULL`,
+      [payload.sub, email],
+    );
     const { rows } = await pool.query(
       `INSERT INTO users(google_sub, email, name, avatar_url, role, last_login)
        VALUES ($1, $2, $3, $4, $5, now())
@@ -316,6 +350,55 @@ app.get('/api/auth/google/callback', async (req, res) => {
   } catch (error) {
     console.error('oauth callback failed', error);
     fail('server_error');
+  }
+});
+
+app.post('/api/auth/register', async (req, res) => {
+  if (!rateLimit(`reg:${req.ip}`, 10, 60 * 60_000)) return res.status(429).json({ error: 'rate_limited' });
+  const email = str(req.body?.email, 254).trim().toLowerCase();
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const name = str(req.body?.name, 80).trim();
+  if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'invalid_email' });
+  if (password.length < 8 || password.length > 128) return res.status(400).json({ error: 'weak_password' });
+  // Password sign-ups are unverified, so the owner address can never be claimed this way.
+  if (email === OWNER_EMAIL) return res.status(409).json({ error: 'email_reserved' });
+  try {
+    const passwordHash = await hashPassword(password);
+    const { rows } = await pool.query(
+      `INSERT INTO users(email, name, password_hash, role, last_login)
+       VALUES ($1, $2, $3, 'player', now())
+       ON CONFLICT (email) DO NOTHING
+       RETURNING *`,
+      [email, name || email.split('@')[0], passwordHash],
+    );
+    if (!rows[0]) return res.status(409).json({ error: 'email_taken' });
+    await issueSession(res, req, rows[0].id);
+    res.json({ user: publicUser(rows[0]) });
+  } catch (error) {
+    console.error('register failed', error);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  const email = str(req.body?.email, 254).trim().toLowerCase();
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!rateLimit(`login:ip:${req.ip}`, 20, 15 * 60_000) || !rateLimit(`login:em:${email}`, 8, 15 * 60_000)) {
+    return res.status(429).json({ error: 'rate_limited' });
+  }
+  if (!email || !password || password.length > 128) return res.status(400).json({ error: 'invalid_credentials' });
+  try {
+    const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
+    const user = rows[0];
+    const ok = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
+    if (!user || !user.password_hash || !ok) return res.status(401).json({ error: 'invalid_credentials' });
+    if (user.banned) return res.status(403).json({ error: 'banned' });
+    await pool.query('UPDATE users SET last_login = now() WHERE id = $1', [user.id]);
+    await issueSession(res, req, user.id);
+    res.json({ user: publicUser(user) });
+  } catch (error) {
+    console.error('login failed', error);
+    res.status(500).json({ error: 'server_error' });
   }
 });
 

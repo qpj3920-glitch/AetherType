@@ -13,6 +13,7 @@ export interface AccountUser {
 
 export interface SiteConfig {
   googleEnabled: boolean;
+  passwordEnabled?: boolean;
   announcement: string;
 }
 
@@ -47,6 +48,18 @@ export const api = {
   },
   async me(): Promise<{ user: AccountUser | null }> {
     return request<{ user: AccountUser | null }>('/auth/me');
+  },
+  async login(email: string, password: string): Promise<{ user: AccountUser }> {
+    return request<{ user: AccountUser }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+  },
+  async register(email: string, password: string, name: string): Promise<{ user: AccountUser }> {
+    return request<{ user: AccountUser }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, name }),
+    });
   },
   loginWithGoogle() {
     window.location.href = '/api/auth/google';

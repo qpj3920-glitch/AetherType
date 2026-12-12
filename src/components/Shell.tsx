@@ -86,7 +86,7 @@ export function Shell({
           <div className="flex items-center gap-1.5 sm:gap-2">
             <CurrencyChip kind="stone" amount={profile.currencies.spiritStones} />
             <CurrencyChip kind="jade" amount={profile.currencies.imperialJade} />
-            {!user && authStatus === 'online' && config.googleEnabled ? (
+            {!user && authStatus === 'online' ? (
               <button
                 type="button"
                 onClick={signIn}
