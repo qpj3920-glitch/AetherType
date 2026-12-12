@@ -1,5 +1,8 @@
-:root {
-  color-scheme: dark;
+/* Battle arena styles — scoped under .aether-battle so they never leak into the Tailwind app shell */
+.aether-battle {
+  --font-text: 'IBM Plex Sans Thai', 'Noto Sans Thai', system-ui, -apple-system, sans-serif;
+
+  
 
   --bg: #0b110f;
   --bg-2: #0e1714;
@@ -38,71 +41,20 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html,
-body,
-#root {
-  min-height: 100%;
-}
-
-body {
-  margin: 0;
-  background:
-    radial-gradient(1100px 620px at 76% -12%, rgba(127, 227, 194, 0.09), transparent 62%),
-    radial-gradient(900px 520px at 4% -6%, rgba(232, 180, 74, 0.08), transparent 58%),
-    var(--bg);
-  color: var(--text);
   font-family: var(--font-text);
   font-size: var(--step-0);
   line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
+  color: var(--text);
+  background: var(--bg);
+  box-sizing: border-box;
 }
+.aether-battle *, .aether-battle *::before, .aether-battle *::after { box-sizing: border-box; }
+.aether-battle button, .aether-battle select, .aether-battle input { font: inherit; color: inherit; }
+.aether-battle h1, .aether-battle h2, .aether-battle h3, .aether-battle p { margin: 0; }
+.aether-battle button { cursor: pointer; }
+.aether-battle :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-button,
-select,
-input {
-  font: inherit;
-  color: inherit;
-}
-
-h1,
-h2,
-h3,
-p {
-  margin: 0;
-}
-
-button {
-  cursor: pointer;
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* ---------- Buttons ---------- */
-
-.icon-btn {
+.aether-battle .icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -117,23 +69,19 @@ button {
     color 160ms ease,
     border-color 160ms ease;
 }
-
-.icon-btn svg {
+.aether-battle .icon-btn svg {
   width: 20px;
   height: 20px;
 }
-
-.icon-btn:hover {
+.aether-battle .icon-btn:hover {
   color: var(--text);
   border-color: var(--border-strong);
   background: rgba(34, 53, 48, 0.9);
 }
-
-.icon-btn:active {
+.aether-battle .icon-btn:active {
   transform: scale(0.96);
 }
-
-.btn-accent {
+.aether-battle .btn-accent {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -152,17 +100,14 @@ button {
     box-shadow 160ms ease,
     filter 160ms ease;
 }
-
-.btn-accent:hover {
+.aether-battle .btn-accent:hover {
   filter: brightness(1.06);
   box-shadow: 0 14px 30px rgba(232, 180, 74, 0.26);
 }
-
-.btn-accent:active {
+.aether-battle .btn-accent:active {
   transform: translateY(1px);
 }
-
-.btn-ghost {
+.aether-battle .btn-ghost {
   min-height: 44px;
   padding: 0 var(--space-4);
   border-radius: var(--radius-sm);
@@ -174,16 +119,12 @@ button {
     border-color 160ms ease,
     background-color 160ms ease;
 }
-
-.btn-ghost:hover {
+.aether-battle .btn-ghost:hover {
   color: var(--text);
   border-color: var(--accent);
   background: rgba(232, 180, 74, 0.08);
 }
-
-/* ---------- Arena shell ---------- */
-
-.arena {
+.aether-battle .arena {
   --boss-a: #c9a15a;
   --boss-b: #8fd7bd;
   --vfx-color: #e8b44a;
@@ -198,8 +139,7 @@ button {
     radial-gradient(700px 420px at 82% 30%, rgba(127, 227, 194, 0.05), transparent 60%),
     linear-gradient(180deg, #0c1411 0%, #0a100e 100%);
 }
-
-.arena::before {
+.aether-battle .arena::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -210,16 +150,14 @@ button {
   mask-image: radial-gradient(circle at 50% 30%, black, transparent 78%);
   pointer-events: none;
 }
-
-.arena::after {
+.aether-battle .arena::after {
   content: '';
   position: absolute;
   inset: 0;
   background: radial-gradient(circle at 50% 42%, transparent 40%, rgba(4, 8, 6, 0.72) 100%);
   pointer-events: none;
 }
-
-.arena__stage {
+.aether-battle .arena__stage {
   position: relative;
   z-index: 1;
   display: grid;
@@ -231,23 +169,20 @@ button {
   margin: 0 auto;
   padding: clamp(12px, 2.4vh, 24px) clamp(14px, 3vw, 32px) clamp(14px, 3vh, 28px);
 }
-
-.arena__hud {
+.aether-battle .arena__hud {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
 }
-
-.arena__wave {
+.aether-battle .arena__wave {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
-
-.arena__wave-label {
+.aether-battle .arena__wave-label {
   font-size: var(--step-0);
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -255,20 +190,17 @@ button {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-
-.arena__wave-label i {
+.aether-battle .arena__wave-label i {
   font-style: normal;
   color: var(--faint);
   letter-spacing: 0.04em;
 }
-
-.pips {
+.aether-battle .pips {
   display: flex;
   align-items: center;
   gap: 5px;
 }
-
-.pip {
+.aether-battle .pip {
   width: 7px;
   height: 7px;
   border-radius: 2px;
@@ -277,90 +209,72 @@ button {
     background-color 220ms ease,
     transform 220ms ease;
 }
-
-.pip--elite {
+.aether-battle .pip--elite {
   height: 11px;
   border-radius: 3px;
   background: rgba(232, 180, 74, 0.24);
 }
-
-.pip.is-done {
+.aether-battle .pip.is-done {
   background: var(--accent-2);
 }
-
-.pip.is-done.pip--elite {
+.aether-battle .pip.is-done.pip--elite {
   background: var(--accent);
 }
-
-.pip.is-current {
+.aether-battle .pip.is-current {
   background: var(--accent);
   transform: scaleY(1.5);
   box-shadow: 0 0 10px rgba(232, 180, 74, 0.65);
 }
-
-.pip.is-current.pip--elite {
+.aether-battle .pip.is-current.pip--elite {
   transform: scaleY(1.15) scaleX(1.2);
 }
-
-/* ---------- Field ---------- */
-
-.arena__field {
+.aether-battle .arena__field {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(250px, 0.82fr);
   align-items: center;
   gap: clamp(16px, 3vw, 44px);
   min-height: 0;
 }
-
-.enemy {
+.aether-battle .enemy {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: clamp(8px, 1.4vh, 16px);
   min-width: 0;
 }
-
-.enemy__figure {
+.aether-battle .enemy__figure {
   position: relative;
   display: grid;
   place-items: center;
   width: clamp(168px, 30vh, 286px);
   aspect-ratio: 1;
 }
-
-.boss-sigil {
+.aether-battle .boss-sigil {
   width: 100%;
   height: 100%;
   filter: drop-shadow(0 0 28px var(--vfx-glow));
   transition: filter 240ms ease;
 }
-
-.sigil__glow {
+.aether-battle .sigil__glow {
   fill: var(--boss-a);
   opacity: 0.12;
 }
-
-.sigil__spin {
+.aether-battle .sigil__spin {
   transform-origin: 120px 120px;
 }
-
-.sigil__spin--slow {
+.aether-battle .sigil__spin--slow {
   animation: sigil-spin 44s linear infinite;
 }
-
-.sigil__spin--fast {
+.aether-battle .sigil__spin--fast {
   animation: sigil-spin 22s linear infinite reverse;
 }
-
-.sigil__eye {
+.aether-battle .sigil__eye {
   animation: sigil-eye 3.8s ease-in-out infinite;
 }
-
-.boss-sigil.is-elite {
+.aether-battle .boss-sigil.is-elite {
   filter: drop-shadow(0 0 36px rgba(232, 180, 74, 0.5));
 }
-
-.enemy__freeze {
+.aether-battle .enemy__freeze {
   position: absolute;
   inset: auto 0 6%;
   margin: 0 auto;
@@ -374,8 +288,7 @@ button {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-
-.enemy__plate {
+.aether-battle .enemy__plate {
   width: 100%;
   max-width: 440px;
   padding: var(--space-3) var(--space-4);
@@ -384,24 +297,21 @@ button {
   background: linear-gradient(180deg, rgba(24, 37, 32, 0.88), rgba(15, 24, 20, 0.9));
   box-shadow: var(--shadow-1);
 }
-
-.enemy__title {
+.aether-battle .enemy__title {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
   margin-bottom: var(--space-2);
 }
-
-.enemy__title h2 {
+.aether-battle .enemy__title h2 {
   font-family: var(--font-display);
   font-size: var(--step-1);
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--text);
 }
-
-.tag {
+.aether-battle .tag {
   flex: none;
   padding: 2px 9px;
   border-radius: 999px;
@@ -413,27 +323,23 @@ button {
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-
-.bar {
+.aether-battle .bar {
   position: relative;
   overflow: hidden;
   height: 8px;
   border-radius: 999px;
   background: rgba(233, 240, 232, 0.1);
 }
-
-.bar__fill {
+.aether-battle .bar__fill {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, #c9922f, #f0c565);
   transition: width 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
-
-.bar.is-low .bar__fill {
+.aether-battle .bar.is-low .bar__fill {
   background: linear-gradient(90deg, #b5442f, #e06a52);
 }
-
-.enemy__numbers {
+.aether-battle .enemy__numbers {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -443,14 +349,12 @@ button {
   font-size: var(--step--1);
   font-variant-numeric: tabular-nums;
 }
-
-.enemy__tier {
+.aether-battle .enemy__tier {
   color: var(--accent);
   letter-spacing: 2px;
   font-size: 0.7rem;
 }
-
-.skills {
+.aether-battle .skills {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -458,8 +362,7 @@ button {
   padding: 0;
   list-style: none;
 }
-
-.skill {
+.aether-battle .skill {
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -469,27 +372,21 @@ button {
   background: rgba(224, 106, 82, 0.08);
   font-size: 0.72rem;
 }
-
-.skill__name {
+.aether-battle .skill__name {
   color: #ffb9a4;
   font-weight: 600;
 }
-
-.skill__note {
+.aether-battle .skill__note {
   color: var(--muted);
   font-size: 0.68rem;
 }
-
-/* ---------- Side panel ---------- */
-
-.arena__side {
+.aether-battle .arena__side {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
 }
-
-.player {
+.aether-battle .player {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -499,105 +396,86 @@ button {
   background: linear-gradient(180deg, rgba(24, 37, 32, 0.88), rgba(15, 24, 20, 0.9));
   box-shadow: var(--shadow-1);
 }
-
-.player-sigil {
+.aether-battle .player-sigil {
   flex: none;
   width: 76px;
   height: 76px;
 }
-
-.player__body {
+.aether-battle .player__body {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
   flex: 1;
 }
-
-.player__name {
+.aether-battle .player__name {
   font-family: var(--font-display);
   font-size: var(--step-0);
   font-weight: 600;
   color: var(--text);
 }
-
-.player__numbers {
+.aether-battle .player__numbers {
   color: var(--muted);
   font-size: var(--step--1);
   font-variant-numeric: tabular-nums;
 }
-
-.player__passive {
+.aether-battle .player__passive {
   color: var(--faint);
   font-size: 0.72rem;
   line-height: 1.45;
 }
-
-.cast {
+.aether-battle .cast {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: rgba(18, 29, 25, 0.86);
   transition: border-color 200ms ease;
 }
-
-.cast__row {
+.aether-battle .cast__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
   margin-bottom: 6px;
 }
-
-.cast__label {
+.aether-battle .cast__label {
   font-size: var(--step--1);
   color: var(--muted);
   letter-spacing: 0.02em;
 }
-
-.cast__value {
+.aether-battle .cast__value {
   font-size: var(--step--1);
   font-variant-numeric: tabular-nums;
   color: var(--accent-soft);
 }
-
-.cast__track {
+.aether-battle .cast__track {
   height: 10px;
   overflow: hidden;
   border-radius: 999px;
   background: rgba(233, 240, 232, 0.08);
 }
-
-.cast__fill {
+.aether-battle .cast__fill {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, #4f8f7a, #7fe3c2);
   transition: width 120ms linear;
 }
-
-.cast.is-warning {
+.aether-battle .cast.is-warning {
   border-color: rgba(224, 106, 82, 0.45);
 }
-
-.cast.is-warning .cast__fill {
+.aether-battle .cast.is-warning .cast__fill {
   background: linear-gradient(90deg, #a93c28, #e06a52);
 }
-
-.cast.is-haste .cast__fill {
+.aether-battle .cast.is-haste .cast__fill {
   animation: cast-pulse 1s ease-in-out infinite;
 }
-
-.cast.is-frozen {
+.aether-battle .cast.is-frozen {
   border-color: rgba(169, 216, 255, 0.45);
 }
-
-.cast.is-frozen .cast__label {
+.aether-battle .cast.is-frozen .cast__label {
   color: #cfeaff;
 }
-
-/* ---------- Altar ---------- */
-
-.arena__altar {
+.aether-battle .arena__altar {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -613,8 +491,7 @@ button {
     inset 0 1px 0 rgba(255, 255, 255, 0.03);
   overflow: hidden;
 }
-
-.arena__altar::before {
+.aether-battle .arena__altar::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -622,29 +499,25 @@ button {
   opacity: 0.25;
   pointer-events: none;
 }
-
-.altar__top {
+.aether-battle .altar__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
 }
-
-.altar__kicker {
+.aether-battle .altar__kicker {
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--faint);
 }
-
-.altar__progress {
+.aether-battle .altar__progress {
   font-size: var(--step--1);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-
-.altar__word {
+.aether-battle .altar__word {
   display: block;
   align-content: center;
   min-height: clamp(96px, 15vh, 150px);
@@ -659,8 +532,7 @@ button {
   word-break: break-word;
   text-wrap: balance;
 }
-
-.glyph {
+.aether-battle .glyph {
   position: relative;
   display: inline;
   transition:
@@ -668,32 +540,26 @@ button {
     opacity 200ms ease,
     filter 200ms ease;
 }
-
-.glyph--done {
+.aether-battle .glyph--done {
   color: var(--accent);
   text-shadow: 0 0 18px rgba(232, 180, 74, 0.35);
 }
-
-.glyph--active {
+.aether-battle .glyph--active {
   color: var(--text);
 }
-
-.glyph--todo {
+.aether-battle .glyph--todo {
   color: var(--faint);
 }
-
-.glyph.is-partial {
+.aether-battle .glyph.is-partial {
   color: var(--accent-soft);
 }
-
-.glyph.is-misted {
+.aether-battle .glyph.is-misted {
   filter: blur(7px);
   opacity: 0.35;
   color: var(--muted);
   user-select: none;
 }
-
-.glyph__caret {
+.aether-battle .glyph__caret {
   display: inline-block;
   width: 2px;
   height: 0.92em;
@@ -704,15 +570,13 @@ button {
   box-shadow: 0 0 12px rgba(232, 180, 74, 0.8);
   animation: caret-blink 1.05s steps(2, start) infinite;
 }
-
-.altar__hint {
+.aether-battle .altar__hint {
   text-align: center;
   color: var(--faint);
   font-size: 0.72rem;
   letter-spacing: 0.02em;
 }
-
-.altar__stats {
+.aether-battle .altar__stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
@@ -720,15 +584,13 @@ button {
   padding-top: var(--space-2);
   border-top: 1px solid var(--border);
 }
-
-.stat {
+.aether-battle .stat {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
 }
-
-.stat__value {
+.aether-battle .stat__value {
   font-family: var(--font-display);
   font-size: var(--step-2);
   font-weight: 600;
@@ -738,28 +600,22 @@ button {
     color 160ms ease,
     text-shadow 160ms ease;
 }
-
-.stat__label {
+.aether-battle .stat__label {
   font-size: 0.68rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
-
-.stat__label em {
+.aether-battle .stat__label em {
   font-style: normal;
   color: var(--accent);
 }
-
-.stat.is-hot .stat__value {
+.aether-battle .stat.is-hot .stat__value {
   color: var(--accent);
   text-shadow: 0 0 20px rgba(232, 180, 74, 0.5);
 }
-
-/* ---------- Canvas & input ---------- */
-
-.arena__fx {
+.aether-battle .arena__fx {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -767,8 +623,7 @@ button {
   pointer-events: none;
   z-index: 6;
 }
-
-.arena__input {
+.aether-battle .arena__input {
   position: absolute;
   left: 50%;
   bottom: 26%;
@@ -782,10 +637,7 @@ button {
   background: transparent;
   caret-color: transparent;
 }
-
-/* ---------- Wave banner ---------- */
-
-.wave-banner {
+.aether-battle .wave-banner {
   position: absolute;
   top: clamp(16%, 22vh, 30%);
   left: 50%;
@@ -803,8 +655,7 @@ button {
   pointer-events: none;
   animation: banner-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-
-.wave-banner__title {
+.aether-battle .wave-banner__title {
   font-family: var(--font-display);
   font-size: var(--step-2);
   font-weight: 700;
@@ -813,33 +664,24 @@ button {
   text-transform: uppercase;
   white-space: nowrap;
 }
-
-.wave-banner__sub {
+.aether-battle .wave-banner__sub {
   font-size: var(--step--1);
   color: var(--muted);
   white-space: nowrap;
 }
-
-.wave-banner__tag {
+.aether-battle .wave-banner__tag {
   margin-top: 2px;
   font-size: 0.66rem;
   letter-spacing: 0.24em;
   color: #ffb9a4;
 }
-
-/* ---------- Hit feedback ---------- */
-
-.enemy.is-hit .boss-sigil {
+.aether-battle .enemy.is-hit .boss-sigil {
   animation: hit-flash 260ms ease-out;
 }
-
-.player.is-hit {
+.aether-battle .player.is-hit {
   animation: hit-flash 260ms ease-out;
 }
-
-/* ---------- Overlays ---------- */
-
-.overlay {
+.aether-battle .overlay {
   position: absolute;
   inset: 0;
   z-index: 30;
@@ -851,8 +693,7 @@ button {
   backdrop-filter: blur(10px);
   animation: overlay-in 220ms ease-out both;
 }
-
-.draft {
+.aether-battle .draft {
   width: min(880px, 100%);
   padding: clamp(18px, 3vw, 36px);
   border: 1px solid var(--border);
@@ -860,16 +701,14 @@ button {
   background: linear-gradient(180deg, #16231e, #0e1714);
   box-shadow: var(--shadow-2);
 }
-
-.draft__kicker {
+.aether-battle .draft__kicker {
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--accent);
 }
-
-.draft__title {
+.aether-battle .draft__title {
   margin-top: var(--space-1);
   font-family: var(--font-display);
   font-size: var(--step-3);
@@ -878,21 +717,18 @@ button {
   letter-spacing: -0.01em;
   max-width: 22ch;
 }
-
-.draft__sub {
+.aether-battle .draft__sub {
   margin-top: var(--space-2);
   color: var(--muted);
   max-width: 56ch;
 }
-
-.draft__cards {
+.aether-battle .draft__cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
   margin-top: var(--space-5);
 }
-
-.card {
+.aether-battle .card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -909,30 +745,24 @@ button {
     box-shadow 180ms ease,
     background-color 180ms ease;
 }
-
-.card:hover {
+.aether-battle .card:hover {
   transform: translateY(-4px);
   border-color: var(--accent);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
 }
-
-.card:active {
+.aether-battle .card:active {
   transform: translateY(-1px);
 }
-
-.card--attack {
+.aether-battle .card--attack {
   --card-accent: #e8b44a;
 }
-
-.card--guard {
+.aether-battle .card--guard {
   --card-accent: #7fe3c2;
 }
-
-.card--flow {
+.aether-battle .card--flow {
   --card-accent: #a99bff;
 }
-
-.card__icon {
+.aether-battle .card__icon {
   display: grid;
   place-items: center;
   width: 44px;
@@ -942,27 +772,23 @@ button {
   background: color-mix(in srgb, var(--card-accent) 12%, transparent);
   color: var(--card-accent);
 }
-
-.card__icon svg {
+.aether-battle .card__icon svg {
   width: 22px;
   height: 22px;
 }
-
-.card__title {
+.aether-battle .card__title {
   font-family: var(--font-display);
   font-size: var(--step-1);
   font-weight: 600;
   line-height: 1.35;
 }
-
-.card__desc {
+.aether-battle .card__desc {
   flex: 1;
   color: var(--muted);
   font-size: var(--step--1);
   line-height: 1.55;
 }
-
-.card__cta {
+.aether-battle .card__cta {
   margin-top: var(--space-1);
   padding-top: var(--space-2);
   border-top: 1px solid var(--border);
@@ -973,8 +799,7 @@ button {
   text-transform: uppercase;
   color: var(--card-accent);
 }
-
-.draft__owned {
+.aether-battle .draft__owned {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -982,21 +807,18 @@ button {
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
 }
-
-.draft__owned-label {
+.aether-battle .draft__owned-label {
   font-size: 0.68rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--faint);
 }
-
-.draft__owned-list {
+.aether-battle .draft__owned-list {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-
-.owned-chip {
+.aether-battle .owned-chip {
   display: inline-grid;
   place-items: center;
   width: 32px;
@@ -1006,15 +828,11 @@ button {
   background: rgba(233, 240, 232, 0.04);
   color: var(--accent-soft);
 }
-
-.owned-chip svg {
+.aether-battle .owned-chip svg {
   width: 16px;
   height: 16px;
 }
-
-/* ---------- Result ---------- */
-
-.result {
+.aether-battle .result {
   width: min(600px, 100%);
   padding: clamp(20px, 3.4vw, 40px);
   border: 1px solid var(--border);
@@ -1025,22 +843,19 @@ button {
   box-shadow: var(--shadow-2);
   text-align: center;
 }
-
-.result.is-loss {
+.aether-battle .result.is-loss {
   background:
     radial-gradient(120% 100% at 50% -10%, rgba(224, 106, 82, 0.12), transparent 60%),
     linear-gradient(180deg, #1c1c1a, #0f1311);
 }
-
-.result__kicker {
+.aether-battle .result__kicker {
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--faint);
 }
-
-.result__title {
+.aether-battle .result__title {
   margin-top: var(--space-1);
   font-family: var(--font-display);
   font-size: var(--step-4);
@@ -1049,33 +864,28 @@ button {
   letter-spacing: -0.015em;
   color: var(--accent);
 }
-
-.result.is-loss .result__title {
+.aether-battle .result.is-loss .result__title {
   color: #f0a08c;
 }
-
-.result__sub {
+.aether-battle .result__sub {
   margin-top: var(--space-1);
   color: var(--muted);
   font-size: var(--step--1);
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
-
-.result__stats {
+.aether-battle .result__stats {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-2);
   margin: var(--space-5) 0 0;
 }
-
-.result__stats div {
+.aether-battle .result__stats div {
   padding: var(--space-2) 4px;
   border-radius: var(--radius-sm);
   background: rgba(233, 240, 232, 0.04);
 }
-
-.result__stats dt {
+.aether-battle .result__stats dt {
   order: 2;
   font-size: 0.62rem;
   letter-spacing: 0.1em;
@@ -1083,8 +893,7 @@ button {
   color: var(--faint);
   line-height: 1.3;
 }
-
-.result__stats dd {
+.aether-battle .result__stats dd {
   order: 1;
   margin: 0 0 2px;
   font-family: var(--font-display);
@@ -1092,27 +901,23 @@ button {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-
-.result__stats dd span {
+.aether-battle .result__stats dd span {
   margin-left: 0.14em;
   font-size: 0.72em;
   letter-spacing: 0.02em;
   color: var(--faint);
 }
-
-.result__stats div {
+.aether-battle .result__stats div {
   display: flex;
   flex-direction: column;
 }
-
-.result__rewards {
+.aether-battle .result__rewards {
   display: flex;
   justify-content: center;
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
-
-.result__rewards > div {
+.aether-battle .result__rewards > div {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1122,35 +927,30 @@ button {
   border-radius: var(--radius-sm);
   background: rgba(232, 180, 74, 0.06);
 }
-
-.result__reward-label {
+.aether-battle .result__reward-label {
   font-size: 0.66rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--faint);
 }
-
-.result__rewards strong {
+.aether-battle .result__rewards strong {
   font-size: var(--step-1);
   font-variant-numeric: tabular-nums;
   color: var(--accent-soft);
 }
-
-.result__mistakes {
+.aether-battle .result__mistakes {
   margin-top: var(--space-4);
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
 }
-
-.result__mistakes h3 {
+.aether-battle .result__mistakes h3 {
   font-size: 0.68rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--faint);
   font-weight: 600;
 }
-
-.result__mistakes ul {
+.aether-battle .result__mistakes ul {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -1159,8 +959,7 @@ button {
   padding: 0;
   list-style: none;
 }
-
-.result__mistakes li {
+.aether-battle .result__mistakes li {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
@@ -1169,92 +968,76 @@ button {
   border: 1px solid var(--border);
   background: rgba(233, 240, 232, 0.04);
 }
-
-.miss-char {
+.aether-battle .miss-char {
   font-family: var(--font-display);
   font-size: var(--step-1);
   color: #ffb9a4;
 }
-
-.miss-count {
+.aether-battle .miss-count {
   font-size: var(--step--1);
   color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
-
-.result__mistakes p {
+.aether-battle .result__mistakes p {
   margin-top: var(--space-2);
   color: var(--muted);
   font-size: var(--step--1);
 }
-
-.result .btn-accent {
+.aether-battle .result .btn-accent {
   margin-top: var(--space-5);
   width: 100%;
 }
-
-.result__hint {
+.aether-battle .result__hint {
   margin-top: var(--space-2);
   color: var(--faint);
   font-size: 0.7rem;
 }
-
-/* ---------- Harness ---------- */
-
-.shell {
+.aether-battle .shell {
   width: 100%;
   max-width: 1080px;
   margin: 0 auto;
   padding: clamp(24px, 5vw, 56px) clamp(16px, 4vw, 32px) clamp(40px, 6vw, 72px);
 }
-
-.shell--battle {
+.aether-battle .shell--battle {
   max-width: none;
   padding: 0;
 }
-
-.eyebrow {
+.aether-battle .eyebrow {
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--accent);
 }
-
-.lobby__head {
+.aether-battle .lobby__head {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   max-width: 42rem;
 }
-
-.lobby__title {
+.aether-battle .lobby__title {
   font-family: var(--font-display);
   font-size: clamp(2rem, 5vw, 3.2rem);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
-
-.lobby__lede {
+.aether-battle .lobby__lede {
   color: var(--muted);
   max-width: 52ch;
 }
-
-.setup {
+.aether-battle .setup {
   display: grid;
   gap: var(--space-5);
   margin-top: clamp(24px, 4vw, 40px);
 }
-
-.setup__group {
+.aether-battle .setup__group {
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: linear-gradient(180deg, rgba(24, 37, 32, 0.66), rgba(14, 23, 20, 0.82));
 }
-
-.setup__legend {
+.aether-battle .setup__legend {
   padding: 0 var(--space-2);
   font-size: 0.7rem;
   font-weight: 600;
@@ -1262,14 +1045,12 @@ button {
   text-transform: uppercase;
   color: var(--faint);
 }
-
-.class-grid {
+.aether-battle .class-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
 }
-
-.class-card {
+.aether-battle .class-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1285,54 +1066,46 @@ button {
     background-color 160ms ease,
     transform 160ms ease;
 }
-
-.class-card:hover {
+.aether-battle .class-card:hover {
   border-color: var(--border-strong);
   transform: translateY(-2px);
 }
-
-.class-card.is-selected {
+.aether-battle .class-card.is-selected {
   border-color: var(--accent);
   background: rgba(232, 180, 74, 0.08);
   box-shadow: inset 0 0 0 1px rgba(232, 180, 74, 0.35);
 }
-
-.class-card__code {
+.aether-battle .class-card__code {
   font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.2em;
   color: var(--accent);
 }
-
-.class-card__name {
+.aether-battle .class-card__name {
   font-family: var(--font-display);
   font-size: var(--step-1);
   font-weight: 600;
 }
-
-.class-card__tag {
+.aether-battle .class-card__tag {
   color: var(--muted);
   font-size: var(--step--1);
   line-height: 1.45;
 }
-
-.toolbar {
+.aether-battle .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   margin-top: var(--space-5);
 }
-
-.segmented {
+.aether-battle .segmented {
   display: inline-flex;
   padding: 3px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: rgba(233, 240, 232, 0.04);
 }
-
-.segmented button {
+.aether-battle .segmented button {
   min-width: 84px;
   min-height: 38px;
   padding: 0 var(--space-3);
@@ -1345,113 +1118,249 @@ button {
     background-color 160ms ease,
     color 160ms ease;
 }
-
-.segmented button[aria-pressed='true'] {
+.aether-battle .segmented button[aria-pressed='true'] {
   background: var(--accent);
   color: #201604;
   font-weight: 600;
 }
-
-.field {
+.aether-battle .field {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 160px;
 }
-
-.field > span {
+.aether-battle .field > span {
   font-size: 0.66rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--faint);
 }
-
-.field select {
+.aether-battle .field select {
   min-height: 44px;
   padding: 0 var(--space-3);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: rgba(15, 24, 20, 0.9);
 }
-
-.start-row {
+.aether-battle .start-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4);
   margin-top: var(--space-6);
 }
-
-.start-row .btn-accent {
+.aether-battle .start-row .btn-accent {
   min-width: 220px;
 }
-
-.start-row p {
+.aether-battle .start-row p {
   color: var(--faint);
   font-size: var(--step--1);
   max-width: 34ch;
 }
-
-.report {
+.aether-battle .report {
   margin-top: var(--space-6);
   padding: var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: rgba(20, 32, 28, 0.7);
 }
-
-.report h2 {
+.aether-battle .report h2 {
   margin-top: var(--space-1);
   font-family: var(--font-display);
   font-size: var(--step-2);
   font-weight: 600;
 }
-
-.report__grid {
+.aether-battle .report__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: var(--space-2);
   margin: var(--space-4) 0 0;
 }
-
-.report__grid div {
+.aether-battle .report__grid div {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: rgba(233, 240, 232, 0.03);
 }
-
-.report__grid dt {
+.aether-battle .report__grid dt {
   font-size: 0.64rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--faint);
 }
-
-.report__grid dd {
+.aether-battle .report__grid dd {
   margin: 2px 0 0;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
-
-.report__mistakes {
+.aether-battle .report__mistakes {
   margin-top: var(--space-3);
   color: var(--muted);
   font-size: var(--step--1);
 }
-
-.report .btn-ghost {
+.aether-battle .report .btn-ghost {
   margin-top: var(--space-4);
 }
-
-/* ---------- Motion ---------- */
+@media (max-width: 900px) {
+.aether-battle .arena__field {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: var(--space-3);
+  }
+.aether-battle .enemy__figure {
+    width: clamp(128px, 22vh, 190px);
+  }
+.aether-battle .arena__side {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: end;
+  }
+.aether-battle .player__passive {
+    display: none;
+  }
+.aether-battle .draft__cards {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: min(52vh, 430px);
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+.aether-battle .card {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-areas:
+      'icon title'
+      'desc desc'
+      'cta cta';
+    column-gap: var(--space-3);
+    align-items: center;
+  }
+.aether-battle .card__icon {
+    grid-area: icon;
+  }
+.aether-battle .card__title {
+    grid-area: title;
+  }
+.aether-battle .card__desc {
+    grid-area: desc;
+  }
+.aether-battle .card__cta {
+    grid-area: cta;
+  }
+.aether-battle .result__stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+.aether-battle .skill__note {
+    display: none;
+  }
+.aether-battle .class-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+.aether-battle .class-card {
+    min-height: 0;
+  }
+.aether-battle .arena__side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+.aether-battle .arena {
+    min-height: 100svh;
+  }
+.aether-battle .altar__word {
+    min-height: clamp(84px, 13vh, 120px);
+    font-size: clamp(1.4rem, 6.2vw, 2.2rem);
+  }
+.aether-battle .arena__altar {
+    gap: 2px;
+  }
+}
+@media (max-width: 460px) {
+.aether-battle .arena__hud {
+    gap: var(--space-2);
+  }
+.aether-battle .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+.aether-battle .pips {
+    gap: 3px;
+  }
+.aether-battle .pip {
+    width: 5px;
+    height: 5px;
+  }
+.aether-battle .pip--elite {
+    height: 8px;
+  }
+.aether-battle .player-sigil {
+    width: 58px;
+    height: 58px;
+  }
+.aether-battle .player {
+    padding: var(--space-2) var(--space-3);
+  }
+.aether-battle .cast {
+    padding: var(--space-2) var(--space-3);
+  }
+.aether-battle .altar__stats {
+    gap: 4px;
+  }
+.aether-battle .stat__value {
+    font-size: var(--step-1);
+  }
+.aether-battle .stat__label {
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+  }
+.aether-battle .result__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+.aether-battle .result__rewards {
+    flex-direction: column;
+    align-items: stretch;
+  }
+.aether-battle .start-row .btn-accent {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+.aether-battle .glyph__caret {
+    animation: none;
+    opacity: 1;
+  }
+}
+.aether-battle .tag,
+.aether-battle .skill,
+.aether-battle .skill__name,
+.aether-battle .skill__note,
+.aether-battle .enemy__tier,
+.aether-battle .altar__kicker,
+.aether-battle .altar__hint,
+.aether-battle .stat__label,
+.aether-battle .card__cta,
+.aether-battle .draft__kicker,
+.aether-battle .draft__owned-label,
+.aether-battle .result__kicker,
+.aether-battle .result__stats dt,
+.aether-battle .result__reward-label,
+.aether-battle .result__mistakes h3,
+.aether-battle .result__hint,
+.aether-battle .wave-banner__tag,
+.aether-battle .eyebrow,
+.aether-battle .setup__legend,
+.aether-battle .class-card__code,
+.aether-battle .field > span,
+.aether-battle .report__grid dt,
+.aether-battle .player__passive {
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
 
 @keyframes sigil-spin {
   to {
     transform: rotate(360deg);
   }
 }
-
 @keyframes sigil-eye {
   0%,
   100% {
@@ -1461,7 +1370,6 @@ button {
     opacity: 1;
   }
 }
-
 @keyframes caret-blink {
   0%,
   100% {
@@ -1471,7 +1379,6 @@ button {
     opacity: 0.1;
   }
 }
-
 @keyframes cast-pulse {
   0%,
   100% {
@@ -1481,7 +1388,6 @@ button {
     filter: brightness(1.5);
   }
 }
-
 @keyframes hit-flash {
   0% {
     filter: brightness(2.4) saturate(1.4);
@@ -1492,7 +1398,6 @@ button {
     transform: scale(1);
   }
 }
-
 @keyframes banner-in {
   from {
     opacity: 0;
@@ -1503,7 +1408,6 @@ button {
     transform: translate(-50%, 0) scale(1);
   }
 }
-
 @keyframes overlay-in {
   from {
     opacity: 0;
@@ -1511,205 +1415,4 @@ button {
   to {
     opacity: 1;
   }
-}
-
-/* ---------- Responsive ---------- */
-
-@media (max-width: 900px) {
-  .arena__field {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: center;
-    gap: var(--space-3);
-  }
-
-  .enemy__figure {
-    width: clamp(128px, 22vh, 190px);
-  }
-
-  .arena__side {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    align-items: end;
-  }
-
-  .player__passive {
-    display: none;
-  }
-
-  .draft__cards {
-    grid-template-columns: minmax(0, 1fr);
-    max-height: min(52vh, 430px);
-    overflow-y: auto;
-    padding-right: 4px;
-  }
-
-  .card {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr);
-    grid-template-areas:
-      'icon title'
-      'desc desc'
-      'cta cta';
-    column-gap: var(--space-3);
-    align-items: center;
-  }
-
-  .card__icon {
-    grid-area: icon;
-  }
-
-  .card__title {
-    grid-area: title;
-  }
-
-  .card__desc {
-    grid-area: desc;
-  }
-
-  .card__cta {
-    grid-area: cta;
-  }
-
-  .result__stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 720px) {
-  .skill__note {
-    display: none;
-  }
-
-  .class-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .class-card {
-    min-height: 0;
-  }
-
-  .arena__side {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .arena {
-    min-height: 100svh;
-  }
-
-  .altar__word {
-    min-height: clamp(84px, 13vh, 120px);
-    font-size: clamp(1.4rem, 6.2vw, 2.2rem);
-  }
-
-  .arena__altar {
-    gap: 2px;
-  }
-}
-
-@media (max-width: 460px) {
-  .arena__hud {
-    gap: var(--space-2);
-  }
-
-  .icon-btn {
-    width: 40px;
-    height: 40px;
-  }
-
-  .pips {
-    gap: 3px;
-  }
-
-  .pip {
-    width: 5px;
-    height: 5px;
-  }
-
-  .pip--elite {
-    height: 8px;
-  }
-
-  .player-sigil {
-    width: 58px;
-    height: 58px;
-  }
-
-  .player {
-    padding: var(--space-2) var(--space-3);
-  }
-
-  .cast {
-    padding: var(--space-2) var(--space-3);
-  }
-
-  .altar__stats {
-    gap: 4px;
-  }
-
-  .stat__value {
-    font-size: var(--step-1);
-  }
-
-  .stat__label {
-    font-size: 0.6rem;
-    letter-spacing: 0.08em;
-  }
-
-  .result__stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .result__rewards {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .start-row .btn-accent {
-    width: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
-  }
-
-  .glyph__caret {
-    animation: none;
-    opacity: 1;
-  }
-}
-
-/* ---------- Legibility floor for small metadata labels ---------- */
-
-.tag,
-.skill,
-.skill__name,
-.skill__note,
-.enemy__tier,
-.altar__kicker,
-.altar__hint,
-.stat__label,
-.card__cta,
-.draft__kicker,
-.draft__owned-label,
-.result__kicker,
-.result__stats dt,
-.result__reward-label,
-.result__mistakes h3,
-.result__hint,
-.wave-banner__tag,
-.eyebrow,
-.setup__legend,
-.class-card__code,
-.field > span,
-.report__grid dt,
-.player__passive {
-  font-size: 0.75rem;
-  line-height: 1.45;
 }

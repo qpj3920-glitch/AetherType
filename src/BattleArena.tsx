@@ -1,19 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode } from 'react';
-import type { BattleResult, ClassType, EquippedSkins, LanguageMode } from './types';
+import type { BattleArenaProps, ClassType, EquippedSkins, LanguageMode } from './types';
 import { BattleEngine } from './game/engine';
 import type { BattleEvent, BattleSnapshot, CardId } from './game/engine';
 import { clusterize, TOTAL_WAVES } from './game/words';
 import type { BossSkill } from './game/words';
 import { SoundEngine } from './SoundEngine';
-
-export interface BattleArenaProps {
-  language: LanguageMode;
-  selectedClass: ClassType;
-  equippedSkins: EquippedSkins;
-  onBattleEnd: (result: BattleResult) => void;
-  onExit: () => void;
-}
+import './battle.css';
 
 interface Copy {
   exit: string;
@@ -998,6 +991,7 @@ export function BattleArena({
     .slice(0, 6);
 
   return (
+    <div className="aether-battle">
     <div
       className="arena"
       ref={rootRef}
@@ -1354,6 +1348,7 @@ export function BattleArena({
           </div>
         </div>
       )}
+    </div>
     </div>
   );
 }

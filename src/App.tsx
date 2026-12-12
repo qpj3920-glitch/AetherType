@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import BattleArena from './MockBattleArena';
+import BattleArena from './BattleArena';
 import { BattleReportModal } from './components/BattleReportModal';
 import { Shell } from './components/Shell';
 import { useGame } from './state/GameContext';
