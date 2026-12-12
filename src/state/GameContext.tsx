@@ -1,0 +1,539 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useReducer,
+  useState,
+  type ReactNode,
+} from 'react';
+import { api } from '../lib/api';
+import { useAuth } from './AuthContext';
+import { clampInt, levelInfo } from '../lib/format';
+import {
+  advanceQuestProgress,
+  questById,
+  questProgressValue,
+  QUEST_DEFINITIONS,
+} from '../lib/quests';
+import { getRank, type RankInfo } from '../lib/rank';
+import {
+  clearProfile,
+  createProfile,
+  loadProfile,
+  normalizeDaily,
+  persistProfile,
+  SAVE_KEY,
+  sanitizeProfile,
+} from '../lib/save';
+import { SHOP_ITEM_MAP } from '../lib/shop';
+import type {
+  BattleResult,
+  ClassType,
+  EquippedSkins,
+  LanguageMode,
+  PlayerProfile,
+  ShopCategory,
+} from '../types';
+
+export interface ActionResult {
+  ok: boolean;
+  error?: string;
+}
+
+export interface BattleReport {
+  result: BattleResult;
+  rpBefore: number;
+  rpAfter: number;
+  rankBefore: RankInfo;
+  rankAfter: RankInfo;
+  levelBefore: number;
+  levelAfter: number;
+  questUpdates: Array<{
+    questId: string;
+    nameTH: string;
+    before: number;
+    after: number;
+    target: number;
+    completedNow: boolean;
+  }>;
+}
+
+interface GameState {
+  profile: PlayerProfile | null;
+  lastReport: BattleReport | null;
+  storageError: boolean;
+}
+
+type EquipSlot = keyof EquippedSkins;
+
+type Action =
+  | { type: 'CREATE'; ign: string; classType: ClassType; avatarId: string }
+  | { type: 'HYDRATE'; profile: PlayerProfile }
+  | { type: 'SET_LEAGUE'; league: LanguageMode }
+  | { type: 'SET_CLASS'; classType: ClassType }
+  | { type: 'EQUIP'; slot: EquipSlot; value: string }
+  | { type: 'BUY'; itemId: string }
+  | { type: 'APPLY_BATTLE'; result: BattleResult }
+  | { type: 'CLAIM_QUEST'; questId: string }
+  | { type: 'IMPORT'; profile: PlayerProfile }
+  | { type: 'RESET' }
+  | { type: 'DISMISS_REPORT' }
+  | { type: 'STORAGE_ERROR' };
+
+const SLOT_CATEGORY: Record<Exclude<EquipSlot, 'vfxSkinId' | 'sfxSkinId'>, ShopCategory> = {
+  avatarId: 'AVATAR',
+  frameId: 'FRAME',
+  bannerId: 'BANNER',
+  titleId: 'TITLE',
+};
+
+const VFX_VALUES = ['DEFAULT', 'SAKURA', 'LIGHTNING', 'INK'];
+const SFX_VALUES = ['DEFAULT', 'MECH_BLUE', 'GUQIN', 'CRYSTAL'];
+
+function initialState(): GameState {
+  return { profile: loadProfile(), lastReport: null, storageError: false };
+}
+
+function createId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `b-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function withFreshDaily(profile: PlayerProfile): PlayerProfile {
+  const daily = normalizeDaily(profile.daily);
+  if (daily === profile.daily) return profile;
+  return { ...profile, daily };
+}
+
+function normalizeResult(raw: BattleResult, fallbackLeague: LanguageMode): BattleResult {
+  const mistakes: Record<string, number> = {};
+  let count = 0;
+  for (const [char, value] of Object.entries(raw.mistakeChars ?? {})) {
+    const safe = clampInt(value, 1, 99, 0);
+    if (safe > 0 && char.length > 0 && char.length <= 4 && count < 30) {
+      mistakes[char] = safe;
+      count += 1;
+    }
+  }
+  return {
+    isWin: raw.isWin === true,
+    language: raw.language === 'TH' || raw.language === 'EN' ? raw.language : fallbackLeague,
+    classUsed: raw.classUsed === 'MAGE' || raw.classUsed === 'TAOIST' ? raw.classUsed : 'SWORD',
+    wavesCleared: clampInt(raw.wavesCleared, 0, 30, 0),
+    wpm: clampInt(raw.wpm, 0, 300, 0),
+    accuracy: Math.min(100, Math.max(0, Number.isFinite(raw.accuracy) ? raw.accuracy : 0)),
+    maxCombo: clampInt(raw.maxCombo, 0, 999, 0),
+    bossesDefeated: clampInt(raw.bossesDefeated, 0, 20, 0),
+    mistakeChars: mistakes,
+    earnedStones: clampInt(raw.earnedStones, 0, 50000, 0),
+    earnedRP: clampInt(raw.earnedRP, -200, 300, 0),
+  };
+}
+
+function mergeMistakes(
+  current: Record<string, number>,
+  incoming: Record<string, number>,
+): Record<string, number> {
+  const merged: Record<string, number> = { ...current };
+  for (const [char, count] of Object.entries(incoming)) {
+    merged[char] = clampInt((merged[char] ?? 0) + count, 0, 9999, 0);
+  }
+  return merged;
+}
+
+function applyBattle(
+  state: GameState,
+  rawResult: BattleResult,
+): GameState {
+  const profile = state.profile;
+  if (!profile) return state;
+  const base = withFreshDaily(profile);
+  const result = normalizeResult(rawResult, base.league);
+  const league = result.language;
+  const stats = base.stats[league];
+  const rpBefore = stats.rp;
+  const rpAfter = clampInt(stats.rp + result.earnedRP, 0, 99999, stats.rp);
+
+  const nextStats = {
+    ...stats,
+    rp: rpAfter,
+    peakRp: Math.max(stats.peakRp, rpAfter),
+    peakWpm: Math.max(stats.peakWpm, result.wpm),
+    wpmSum: clampInt(stats.wpmSum + result.wpm, 0, 4000000, stats.wpmSum),
+    accuracySum: stats.accuracySum + result.accuracy,
+    games: stats.games + 1,
+    wins: stats.wins + (result.isWin ? 1 : 0),
+    bossesDefeated: stats.bossesDefeated + result.bossesDefeated,
+    peakCombo: Math.max(stats.peakCombo, result.maxCombo),
+    mistakes: mergeMistakes(stats.mistakes, result.mistakeChars),
+  };
+
+  const progressBefore = base.daily.progress;
+  const progressAfter = advanceQuestProgress(progressBefore, result);
+  const questUpdates = QUEST_DEFINITIONS.map((quest) => {
+    const before = questProgressValue(progressBefore, quest.id);
+    const after = questProgressValue(progressAfter, quest.id);
+    return {
+      questId: quest.id,
+      nameTH: quest.nameTH,
+      before,
+      after,
+      target: quest.target,
+      completedNow: before < quest.target && after >= quest.target,
+    };
+  });
+
+  const expBefore = base.exp;
+  const expAfter = expBefore + 45 + result.wavesCleared * 8 + result.bossesDefeated * 20;
+  const levelBefore = levelInfo(expBefore).level;
+  const levelAfter = levelInfo(expAfter).level;
+
+  const historyEntry = {
+    id: createId(),
+    at: new Date().toISOString(),
+    language: league,
+    classUsed: result.classUsed,
+    isWin: result.isWin,
+    wpm: result.wpm,
+    accuracy: result.accuracy,
+    maxCombo: result.maxCombo,
+    bossesDefeated: result.bossesDefeated,
+    wavesCleared: result.wavesCleared,
+    earnedStones: result.earnedStones,
+    earnedRP: result.earnedRP,
+    rpBefore,
+    rpAfter,
+  };
+
+  return {
+    ...state,
+    profile: {
+      ...base,
+      league,
+      exp: expAfter,
+      currencies: {
+        ...base.currencies,
+        spiritStones: clampInt(base.currencies.spiritStones + result.earnedStones, 0, 9999999, 0),
+      },
+      stats: { ...base.stats, [league]: nextStats },
+      daily: { ...base.daily, progress: progressAfter },
+      history: [historyEntry, ...base.history].slice(0, 12),
+    },
+    lastReport: {
+      result,
+      rpBefore,
+      rpAfter,
+      rankBefore: getRank(rpBefore),
+      rankAfter: getRank(rpAfter),
+      levelBefore,
+      levelAfter,
+      questUpdates,
+    },
+  };
+}
+
+function equipValue(profile: PlayerProfile, slot: EquipSlot, value: string): PlayerProfile | null {
+  if (slot === 'vfxSkinId' || slot === 'sfxSkinId') {
+    const allowed = slot === 'vfxSkinId' ? VFX_VALUES : SFX_VALUES;
+    if (!allowed.includes(value)) return null;
+    if (value !== 'DEFAULT' && !profile.owned.includes(value)) return null;
+    return { ...profile, equipped: { ...profile.equipped, [slot]: value } };
+  }
+  const item = SHOP_ITEM_MAP[value];
+  if (!item || item.category !== SLOT_CATEGORY[slot]) return null;
+  if (!profile.owned.includes(value)) return null;
+  return { ...profile, equipped: { ...profile.equipped, [slot]: value } };
+}
+
+function reducer(state: GameState, action: Action): GameState {
+  switch (action.type) {
+    case 'CREATE': {
+      const profile = createProfile(action.ign, action.classType, action.avatarId);
+      return { profile, lastReport: null, storageError: false };
+    }
+    case 'HYDRATE': {
+      return { profile: action.profile, lastReport: null, storageError: false };
+    }
+    case 'SET_LEAGUE': {
+      if (!state.profile) return state;
+      return { ...state, profile: withFreshDaily({ ...state.profile, league: action.league }) };
+    }
+    case 'SET_CLASS': {
+      if (!state.profile) return state;
+      return { ...state, profile: withFreshDaily({ ...state.profile, classType: action.classType }) };
+    }
+    case 'EQUIP': {
+      if (!state.profile) return state;
+      const next = equipValue(state.profile, action.slot, action.value);
+      if (!next) return state;
+      return { ...state, profile: withFreshDaily(next) };
+    }
+    case 'BUY': {
+      if (!state.profile) return state;
+      const item = SHOP_ITEM_MAP[action.itemId];
+      if (!item || item.price <= 0) return state;
+      const profile = withFreshDaily(state.profile);
+      if (profile.owned.includes(item.id)) return state;
+      const balance =
+        item.currency === 'JADE' ? profile.currencies.imperialJade : profile.currencies.spiritStones;
+      if (balance < item.price) return state;
+      return {
+        ...state,
+        profile: {
+          ...profile,
+          owned: [...profile.owned, item.id],
+          currencies:
+            item.currency === 'JADE'
+              ? { ...profile.currencies, imperialJade: profile.currencies.imperialJade - item.price }
+              : { ...profile.currencies, spiritStones: profile.currencies.spiritStones - item.price },
+        },
+      };
+    }
+    case 'APPLY_BATTLE':
+      return applyBattle(state, action.result);
+    case 'CLAIM_QUEST': {
+      if (!state.profile) return state;
+      const profile = withFreshDaily(state.profile);
+      const quest = questById(action.questId);
+      if (!quest || profile.daily.claimed.includes(quest.id)) return state;
+      if (questProgressValue(profile.daily.progress, quest.id) < quest.target) return state;
+      return {
+        ...state,
+        profile: {
+          ...profile,
+          currencies: {
+            spiritStones: clampInt(
+              profile.currencies.spiritStones + quest.rewardStones,
+              0,
+              9999999,
+              0,
+            ),
+            imperialJade: clampInt(
+              profile.currencies.imperialJade + quest.rewardJade,
+              0,
+              9999999,
+              0,
+            ),
+          },
+          daily: { ...profile.daily, claimed: [...profile.daily.claimed, quest.id] },
+        },
+      };
+    }
+    case 'IMPORT': {
+      return { profile: action.profile, lastReport: null, storageError: false };
+    }
+    case 'RESET':
+      clearProfile();
+      return { profile: null, lastReport: null, storageError: false };
+    case 'DISMISS_REPORT':
+      return { ...state, lastReport: null };
+    case 'STORAGE_ERROR':
+      return { ...state, storageError: true };
+    default:
+      return state;
+  }
+}
+
+interface GameApi {
+  profile: PlayerProfile | null;
+  lastReport: BattleReport | null;
+  storageError: boolean;
+  createCharacter: (ign: string, classType: ClassType, avatarId: string) => void;
+  setLeague: (league: LanguageMode) => void;
+  setClass: (classType: ClassType) => void;
+  equip: (slot: EquipSlot, value: string) => ActionResult;
+  buy: (itemId: string) => ActionResult;
+  applyBattle: (result: BattleResult) => void;
+  claimQuest: (questId: string) => ActionResult;
+  importProfile: (profile: PlayerProfile) => void;
+  resetProgress: () => void;
+  dismissReport: () => void;
+}
+
+const GameContext = createContext<GameApi | null>(null);
+
+export function GameProvider({ children }: { children: ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, undefined, initialState);
+  const { status: authStatus, user } = useAuth();
+  const [cloudReady, setCloudReady] = useState(false);
+
+  useEffect(() => {
+    if (!state.profile) return;
+    const saved = persistProfile(state.profile);
+    if (!saved && !state.storageError) dispatch({ type: 'STORAGE_ERROR' });
+  }, [state.profile, state.storageError]);
+
+  useEffect(() => {
+    if (authStatus !== 'online' || !user) {
+      setCloudReady(false);
+      return;
+    }
+    let cancelled = false;
+    setCloudReady(false);
+    void (async () => {
+      try {
+        const remote = await api.getSave();
+        if (cancelled) return;
+        const remoteProfile = remote.save ? sanitizeProfile(remote.save) : null;
+        if (remoteProfile) {
+          dispatch({ type: 'HYDRATE', profile: remoteProfile });
+        } else if (state.profile) {
+          await api.putSave(state.profile);
+        }
+        if (!cancelled) setCloudReady(true);
+      } catch {
+        if (!cancelled) setCloudReady(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authStatus, user?.id]);
+
+  useEffect(() => {
+    const profile = state.profile;
+    if (!cloudReady || !user || !profile) return;
+    const timer = window.setTimeout(() => {
+      api.putSave(profile).catch(() => setCloudReady(false));
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [state.profile, cloudReady, user]);
+
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== SAVE_KEY || !event.newValue) return;
+      try {
+        const parsed = sanitizeProfile(JSON.parse(event.newValue));
+        if (parsed) dispatch({ type: 'HYDRATE', profile: parsed });
+      } catch {
+        /* another tab wrote an unreadable value */
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  const createCharacter = useCallback((ign: string, classType: ClassType, avatarId: string) => {
+    dispatch({ type: 'CREATE', ign, classType, avatarId });
+  }, []);
+
+  const setLeague = useCallback((league: LanguageMode) => {
+    dispatch({ type: 'SET_LEAGUE', league });
+  }, []);
+
+  const setClass = useCallback((classType: ClassType) => {
+    dispatch({ type: 'SET_CLASS', classType });
+  }, []);
+
+  const equip = useCallback(
+    (slot: EquipSlot, value: string): ActionResult => {
+      const profile = state.profile;
+      if (!profile) return { ok: false, error: 'ยังไม่มีตัวละคร' };
+      if (slot === 'vfxSkinId' || slot === 'sfxSkinId') {
+        const allowed = slot === 'vfxSkinId' ? VFX_VALUES : SFX_VALUES;
+        if (!allowed.includes(value)) return { ok: false, error: 'สกินนี้ไม่ถูกต้อง' };
+        if (value !== 'DEFAULT' && !profile.owned.includes(value)) {
+          return { ok: false, error: 'ยังไม่ได้ครอบครองสกินนี้' };
+        }
+      } else {
+        const item = SHOP_ITEM_MAP[value];
+        if (!item || item.category !== SLOT_CATEGORY[slot]) {
+          return { ok: false, error: 'ไอเทมไม่ตรงกับช่องที่เลือก' };
+        }
+        if (!profile.owned.includes(value)) {
+          return { ok: false, error: 'ยังไม่ได้ครอบครองไอเทมนี้' };
+        }
+      }
+      dispatch({ type: 'EQUIP', slot, value });
+      return { ok: true };
+    },
+    [state.profile],
+  );
+
+  const buy = useCallback(
+    (itemId: string): ActionResult => {
+      const profile = state.profile;
+      if (!profile) return { ok: false, error: 'ยังไม่มีตัวละคร' };
+      const item = SHOP_ITEM_MAP[itemId];
+      if (!item) return { ok: false, error: 'ไม่พบไอเทมนี้ในร้านค้า' };
+      if (item.price <= 0) return { ok: false, error: 'ไอเทมนี้มีอยู่แล้วตั้งแต่สร้างตัวละคร' };
+      if (profile.owned.includes(itemId)) return { ok: false, error: 'คุณเป็นเจ้าของไอเทมนี้แล้ว' };
+      const balance =
+        item.currency === 'JADE' ? profile.currencies.imperialJade : profile.currencies.spiritStones;
+      if (balance < item.price) {
+        return {
+          ok: false,
+          error: item.currency === 'JADE' ? 'หยกจักรพรรดิไม่เพียงพอ' : 'หินวิญญาณไม่เพียงพอ',
+        };
+      }
+      dispatch({ type: 'BUY', itemId });
+      return { ok: true };
+    },
+    [state.profile],
+  );
+
+  const applyBattle = useCallback((result: BattleResult) => {
+    dispatch({ type: 'APPLY_BATTLE', result });
+  }, []);
+
+  const claimQuest = useCallback(
+    (questId: string): ActionResult => {
+      const profile = state.profile;
+      if (!profile) return { ok: false, error: 'ยังไม่มีตัวละคร' };
+      const daily = normalizeDaily(profile.daily);
+      const quest = questById(questId);
+      if (!quest) return { ok: false, error: 'ไม่พบภารกิจนี้' };
+      if (daily.claimed.includes(questId)) return { ok: false, error: 'รับรางวัลภารกิจนี้แล้ว' };
+      if (questProgressValue(daily.progress, questId) < quest.target) {
+        return { ok: false, error: 'ยังทำภารกิจไม่ครบเป้าหมาย' };
+      }
+      dispatch({ type: 'CLAIM_QUEST', questId });
+      return { ok: true };
+    },
+    [state.profile],
+  );
+
+  const importProfile = useCallback((profile: PlayerProfile) => {
+    dispatch({ type: 'IMPORT', profile });
+  }, []);
+
+  const resetProgress = useCallback(() => {
+    dispatch({ type: 'RESET' });
+  }, []);
+
+  const dismissReport = useCallback(() => {
+    dispatch({ type: 'DISMISS_REPORT' });
+  }, []);
+
+  return (
+    <GameContext.Provider
+      value={{
+        profile: state.profile,
+        lastReport: state.lastReport,
+        storageError: state.storageError,
+        createCharacter,
+        setLeague,
+        setClass,
+        equip,
+        buy,
+        applyBattle,
+        claimQuest,
+        importProfile,
+        resetProgress,
+        dismissReport,
+      }}
+    >
+      {children}
+    </GameContext.Provider>
+  );
+}
+
+export function useGame(): GameApi {
+  const context = useContext(GameContext);
+  if (!context) throw new Error('useGame must be used within GameProvider');
+  return context;
+}

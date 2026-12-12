@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react';
+import { cn } from '../lib/cn';
+import { avatarFor } from '../lib/gameData';
+
+export function Avatar({
+  avatarId,
+  frameId = 'frame-bamboo',
+  size = 64,
+  className,
+  decorative = false,
+}: {
+  avatarId: string;
+  frameId?: string;
+  size?: number;
+  className?: string;
+  decorative?: boolean;
+}) {
+  const avatar = avatarFor(avatarId);
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setLoaded(false);
+    setFailed(false);
+  }, [avatarId]);
+
+  return (
+    <span
+      className={cn('avatar-frame', className)}
+      data-frame={frameId}
+      data-size={size < 44 ? 'xs' : size < 64 ? 'sm' : 'md'}
+      style={{ width: size, height: size }}
+    >
+      <span className="avatar-inner">
+        {!loaded && !failed ? <span className="avatar-skeleton" aria-hidden="true" /> : null}
+        {failed ? (
+          <span className="avatar-fallback" aria-hidden="true">
+            {avatar.nameTH.charAt(0)}
+          </span>
+        ) : (
+          <img
+            src={avatar.src}
+            alt={decorative ? '' : `อวาตาร์ ${avatar.nameTH}`}
+            width={size}
+            height={size}
+            loading={size <= 96 ? 'eager' : 'lazy'}
+            decoding="async"
+            onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
+            className={cn('avatar-img', loaded && 'is-loaded')}
+          />
+        )}
+      </span>
+      <img
+        src={`/art/frames/${frameId}.png`}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        loading={size <= 96 ? 'eager' : 'lazy'}
+        decoding="async"
+        className="avatar-frame-img"
+      />
+    </span>
+  );
+}

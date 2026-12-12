@@ -1,0 +1,170 @@
+import { useEffect, type ReactNode } from 'react';
+import { Avatar } from './Avatar';
+import { Brand } from './Brand';
+import { Icon, type IconName } from './Icon';
+import { CurrencyChip } from './primitives';
+import { cn } from '../lib/cn';
+import { useAuth } from '../state/AuthContext';
+import { useGame } from '../state/GameContext';
+import type { ScreenId } from '../types';
+
+const NAV: Array<{ id: ScreenId; label: string; icon: IconName }> = [
+  { id: 'lobby', label: 'หอคอย', icon: 'home' },
+  { id: 'profile', label: 'โปรไฟล์', icon: 'user' },
+  { id: 'shop', label: 'ร้านค้า', icon: 'shop' },
+  { id: 'quests', label: 'ภารกิจ', icon: 'quest' },
+  { id: 'leaderboard', label: 'อันดับ', icon: 'trophy' },
+];
+
+export function Shell({
+  screen,
+  onNavigate,
+  children,
+}: {
+  screen: ScreenId;
+  onNavigate: (screen: ScreenId) => void;
+  children: ReactNode;
+}) {
+  const { profile, storageError } = useGame();
+  const { status: authStatus, user, config, signIn } = useAuth();
+  const nav = user?.role === 'admin' ? [...NAV, { id: 'admin' as ScreenId, label: 'แอดมิน', icon: 'crown' as IconName }] : NAV;
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [screen]);
+
+  if (!profile) return null;
+
+  return (
+    <div className="min-h-dvh">
+      <header className="sticky top-0 z-30 border-b border-line/70 bg-[#07070c]">
+        <div className="mx-auto flex h-16 w-full max-w-[1180px] items-center justify-between gap-3 px-4 sm:px-6">
+          <button
+            type="button"
+            onClick={() => onNavigate('lobby')}
+            className="rounded-lg"
+            aria-label="AetherType · กลับหน้าหลัก"
+          >
+            <Brand />
+          </button>
+
+          <nav className="hidden items-center gap-0.5 lg:flex" aria-label="เมนูหลัก">
+            {NAV.map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                className="nav-link"
+                data-active={screen === item.id}
+                aria-current={screen === item.id ? 'page' : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  onNavigate(item.id);
+                }}
+              >
+                <Icon name={item.icon} size={16} />
+                {item.label}
+              </a>
+            ))}
+            {nav.slice(NAV.length).map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                className="nav-link text-gold"
+                data-active={screen === item.id}
+                aria-current={screen === item.id ? 'page' : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  onNavigate(item.id);
+                }}
+              >
+                <Icon name={item.icon} size={16} />
+                {item.label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <CurrencyChip kind="stone" amount={profile.currencies.spiritStones} />
+            <CurrencyChip kind="jade" amount={profile.currencies.imperialJade} />
+            {!user && authStatus === 'online' && config.googleEnabled ? (
+              <button
+                type="button"
+                onClick={signIn}
+                className="hidden min-h-9 items-center gap-1.5 rounded-full border border-jade/40 bg-jade/10 px-3 text-[0.72rem] text-jade transition hover:bg-jade/15 sm:inline-flex"
+              >
+                <Icon name="user" size={14} /> เข้าสู่ระบบ
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => onNavigate('profile')}
+              className="ml-0.5 hidden rounded-full transition hover:opacity-90 sm:block"
+              aria-label="เปิดโปรไฟล์"
+            >
+              <Avatar avatarId={profile.equipped.avatarId} frameId={profile.equipped.frameId} size={38} decorative />
+            </button>
+          </div>
+        </div>
+        {config.announcement ? (
+          <div className="border-t border-jade/20 bg-jade/[0.06]">
+            <div className="mx-auto flex w-full max-w-[1180px] items-center gap-2 px-4 py-1.5 text-[0.72rem] text-jade sm:px-6">
+              <Icon name="sparkle" size={14} />
+              <span className="min-w-0 truncate">{config.announcement}</span>
+            </div>
+          </div>
+        ) : null}
+      </header>
+
+      <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:pb-14">
+        {storageError ? (
+          <div
+            role="alert"
+            className="mb-5 flex flex-col gap-2 rounded-xl border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-coral sm:flex-row sm:items-center sm:justify-between"
+          >
+            <span className="flex items-start gap-2">
+              <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+              บันทึกอัตโนมัติไม่สำเร็จ — เบราว์เซอร์อาจไม่ให้พื้นที่เก็บข้อมูล ลอง Export เซฟไว้กันข้อมูลหาย
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigate('profile')}
+              className="shrink-0 self-start rounded-full border border-coral/40 px-3 py-1 text-xs transition hover:bg-coral/10 sm:self-auto"
+            >
+              ไปที่ข้อมูลเซฟ
+            </button>
+          </div>
+        ) : null}
+        {children}
+      </main>
+
+      <footer className="mx-auto hidden w-full max-w-[1180px] items-center justify-between gap-4 border-t border-line/60 px-6 py-5 text-[0.66rem] text-faint lg:flex">
+        <span>
+          AetherType v1.0 · {user ? `ซิงก์กับฐานข้อมูลจริง · ${user.email}` : 'โหมดออฟไลน์ · เซฟอยู่ในเบราว์เซอร์นี้'}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className={cn('h-1.5 w-1.5 rounded-full', user ? 'bg-jade' : 'bg-faint')} />
+          {user ? 'ซิงก์เซฟอัตโนมัติ' : authStatus === 'offline' ? 'เซิร์ฟเวอร์ออฟไลน์' : 'ยังไม่ได้เข้าสู่ระบบ'}
+        </span>
+      </footer>
+
+      <nav className="bottom-nav lg:hidden" aria-label="เมนูหลักบนมือถือ">
+        {nav.map((item) => (
+          <a
+            key={item.id}
+            href={`#${item.id}`}
+            data-active={screen === item.id}
+            aria-current={screen === item.id ? 'page' : undefined}
+            onClick={(event) => {
+              event.preventDefault();
+              onNavigate(item.id);
+            }}
+            className={cn(screen === item.id && 'bg-white/[0.03]')}
+          >
+            <Icon name={item.icon} size={21} />
+            <span>{item.label}</span>
+          </a>
+        ))}
+      </nav>
+    </div>
+  );
+}
