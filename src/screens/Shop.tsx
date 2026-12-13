@@ -34,27 +34,43 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
   const toast = useToast();
   const [category, setCategory] = useState<CategoryFilter>('ALL');
   const [rarity, setRarity] = useState<RarityFilter>('ALL');
+  const [query, setQuery] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [muted, setMuted] = useState(isMarketMuted);
 
+  const needle = query.trim().toLowerCase();
+
   const items = useMemo(() => {
-    const list = PURCHASABLE_ITEMS.filter((item) => category === 'ALL' || item.category === category).filter(
-      (item) => rarity === 'ALL' || item.rarity === rarity,
-    );
+    const list = PURCHASABLE_ITEMS.filter((item) => category === 'ALL' || item.category === category)
+      .filter((item) => rarity === 'ALL' || item.rarity === rarity)
+      .filter(
+        (item) =>
+          !needle ||
+          item.nameTH.toLowerCase().includes(needle) ||
+          item.descTH.toLowerCase().includes(needle) ||
+          item.id.toLowerCase().includes(needle),
+      );
     return [...list].sort(
       (a, b) => RARITY_META[a.rarity].order - RARITY_META[b.rarity].order || a.price - b.price,
     );
-  }, [category, rarity]);
+  }, [category, rarity, needle]);
 
   const counts = useMemo(() => {
     const base: Record<RarityFilter, number> = { ALL: 0, COMMON: 0, RARE: 0, EPIC: 0, MYTHIC: 0, LEGENDARY: 0 };
     for (const item of PURCHASABLE_ITEMS) {
       if (category !== 'ALL' && item.category !== category) continue;
+      if (
+        needle &&
+        !item.nameTH.toLowerCase().includes(needle) &&
+        !item.descTH.toLowerCase().includes(needle) &&
+        !item.id.toLowerCase().includes(needle)
+      )
+        continue;
       base.ALL += 1;
       base[item.rarity] += 1;
     }
     return base;
-  }, [category]);
+  }, [category, needle]);
 
   const spotlight = useMemo(
     () =>
@@ -208,6 +224,41 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
           }
         />
 
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div className="relative min-w-0 flex-1 sm:max-w-sm">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="pointer-events-none absolute left-3 top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-faint"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.6-3.6" />
+            </svg>
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="ค้นหาชื่อไอเทมหรือคำอธิบาย…"
+              aria-label="ค้นหาไอเทมในตลาด"
+              className="w-full rounded-full border border-line bg-void/60 py-2 pl-9 pr-9 text-[0.8rem] text-text placeholder:text-faint focus:border-[color:var(--gold)]/60 focus:outline-none"
+            />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="ล้างคำค้นหา"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-faint hover:text-text"
+              >
+                <Icon name="close" size={13} />
+              </button>
+            ) : null}
+          </div>
+        </div>
+
         <div className="scroll-thin -mx-4 mt-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
           <Segmented
             ariaLabel="หมวดไอเทมในตลาด"
@@ -269,7 +320,8 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
               return (
                 <article
                   key={item.id}
-                  className="group relative flex flex-col overflow-hidden rounded-[18px] border bg-surface transition hover:-translate-y-0.5"
+                  data-rarity={item.rarity}
+                  className="market-card group relative flex flex-col overflow-hidden rounded-[18px] border bg-surface"
                   style={{ borderColor: owned ? 'rgba(255,255,255,0.12)' : meta.ring, boxShadow: `0 12px 30px -24px ${meta.glow}` }}
                 >
                   <button type="button" onClick={() => openDetail(item)} className="relative aspect-square w-full overflow-hidden" aria-label={`ดูรายละเอียด ${item.nameTH}`}>

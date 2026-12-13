@@ -1238,6 +1238,20 @@
   }
 }
 
+@media (max-width: 640px) {
+  .eyebrow {
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+  }
+  .text-\[0\.64rem\],
+  .text-\[0\.66rem\],
+  .text-\[0\.68rem\],
+  .text-\[0\.7rem\],
+  .text-\[0\.72rem\] {
+    font-size: 0.75rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1251,4 +1265,142 @@
 
 .market-shell[data-dialog-open='true'] > :not([role='dialog']) {
   display: none;
+}
+
+.market-card {
+  transition:
+    transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+.market-card:hover {
+  transform: translateY(-3px);
+}
+.market-card[data-rarity='COMMON']:hover {
+  box-shadow: 0 22px 46px -26px rgba(143, 163, 184, 0.6);
+}
+.market-card[data-rarity='RARE']:hover {
+  box-shadow: 0 22px 46px -24px rgba(74, 168, 255, 0.65);
+}
+.market-card[data-rarity='EPIC']:hover {
+  box-shadow: 0 24px 48px -24px rgba(182, 114, 255, 0.7);
+}
+.market-card[data-rarity='MYTHIC']:hover {
+  box-shadow: 0 24px 52px -22px rgba(240, 192, 74, 0.72);
+}
+.market-card[data-rarity='LEGENDARY']:hover {
+  box-shadow: 0 26px 56px -20px rgba(255, 93, 108, 0.78);
+}
+.market-card:focus-within {
+  outline: 2px solid rgba(240, 192, 74, 0.5);
+  outline-offset: 2px;
+}
+
+.market-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, 0.16) 47%, transparent 62%);
+  opacity: 0;
+  transform: translateX(-120%);
+}
+.market-card:hover::after {
+  animation: card-sheen 0.9s ease;
+}
+@keyframes card-sheen {
+  0% {
+    opacity: 0.9;
+    transform: translateX(-120%);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(120%);
+  }
+}
+
+.combo-burst {
+  position: absolute;
+  left: 50%;
+  top: 32%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  animation: combo-pop 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.combo-burst__x {
+  font-size: clamp(2.4rem, 9vw, 4rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  background: linear-gradient(180deg, #fff6d8, #f0c04a 55%, #c8962e);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 24px rgba(240, 192, 74, 0.5));
+}
+.combo-burst__label {
+  font-size: 0.72rem;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  color: #f7e7b6;
+  opacity: 0.85;
+}
+@keyframes combo-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+  32% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -60%) scale(1.02);
+  }
+}
+
+.profile-aura {
+  position: absolute;
+  inset: -25%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: blur(18px);
+  opacity: 0.55;
+  background: radial-gradient(closest-side, rgba(143, 163, 184, 0.5), transparent 72%);
+  animation: aura-drift 11s ease-in-out infinite alternate;
+}
+.profile-aura[data-rarity='RARE'] {
+  background: radial-gradient(closest-side, rgba(74, 168, 255, 0.55), transparent 72%);
+}
+.profile-aura[data-rarity='EPIC'] {
+  background: radial-gradient(closest-side, rgba(182, 114, 255, 0.6), transparent 72%);
+}
+.profile-aura[data-rarity='MYTHIC'] {
+  background: radial-gradient(closest-side, rgba(240, 192, 74, 0.62), transparent 72%);
+}
+.profile-aura[data-rarity='LEGENDARY'] {
+  background: radial-gradient(closest-side, rgba(255, 93, 108, 0.66), transparent 72%);
+}
+@keyframes aura-drift {
+  0% {
+    transform: translate3d(-8%, 2%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, -3%, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(10%, 3%, 0) scale(1.02);
+  }
 }

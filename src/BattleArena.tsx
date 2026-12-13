@@ -535,6 +535,8 @@ export function BattleArena({
   );
   const [snap, setSnap] = useState<BattleSnapshot>(() => engine.getSnapshot());
   const [banner, setBanner] = useState<Banner | null>(null);
+  const [comboBurst, setComboBurst] = useState<{ id: number; combo: number } | null>(null);
+  const comboBurstTimer = useRef(0);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
   const [isTouch] = useState(
@@ -768,11 +770,17 @@ export function BattleArena({
           break;
         }
         case 'word': {
+          const combo = engine.getSnapshot().combo;
           sound?.playWordHit({
             damage: event.damage,
             crit: event.crit,
-            combo: engine.getSnapshot().combo,
+            combo,
           });
+          if (combo >= 5 && combo % 5 === 0) {
+            setComboBurst({ id: Date.now(), combo });
+            window.clearTimeout(comboBurstTimer.current);
+            comboBurstTimer.current = window.setTimeout(() => setComboBurst(null), 1200);
+          }
           const target = pointOf(enemyRef.current);
           burst(target, event.crit ? 32 : 20, fx.primary, fx.secondary, event.crit ? 1.5 : 1);
           ring(target, fx.primary, fx.secondary, event.crit ? 120 : 86);
@@ -1240,6 +1248,13 @@ export function BattleArena({
           spellCheck={false}
           aria-label={text.target}
         />
+
+        {comboBurst && (
+          <div className="combo-burst" key={comboBurst.id} aria-hidden="true">
+            <span className="combo-burst__x">×{comboBurst.combo}</span>
+            <span className="combo-burst__label">{text.combo}</span>
+          </div>
+        )}
 
         {banner && (
           <div className="wave-banner" key={banner.id} aria-hidden="true">

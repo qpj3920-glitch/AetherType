@@ -77,11 +77,11 @@ export function Lobby({
               {profile.league === 'TH' ? 'ไทย' : 'อังกฤษ'} ให้สูงกว่าเดิม
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-3 py-1.5 text-[0.72rem] text-white/90 backdrop-blur">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/70 px-3 py-1.5 text-[0.75rem] text-white backdrop-blur">
                 <Icon name="trophy" size={14} className="text-gold" />
                 แรงค์ {rank.labelTH}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-3 py-1.5 text-[0.72rem] text-white/90 backdrop-blur">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/70 px-3 py-1.5 text-[0.75rem] text-white backdrop-blur">
                 <Icon name="user" size={14} className="text-jade" />
                 อันดับ {rankPosition ?? '—'} จาก {leaderboard.length} คน
               </span>

@@ -94,7 +94,7 @@ export function CharacterCreate() {
                 <p className="eyebrow">ขั้นแรกของผู้เดินทาง</p>
                 <h2 className="h-section mt-1.5">สร้างตัวละคร</h2>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-jade/25 bg-jade/5 px-2.5 py-1 text-[0.65rem] text-jade">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-jade/25 bg-jade/5 px-2.5 py-1 text-[0.75rem] text-jade">
                 <Icon name="shield" size={13} />
                 เริ่มต้นฟรี
               </span>
