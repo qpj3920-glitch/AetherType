@@ -20,7 +20,13 @@ const MAX_SAVE_BYTES = 300_000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 const ON_VERCEL = Boolean(process.env.VERCEL);
-const pool = new pg.Pool({ connectionString: DB_URL, max: ON_VERCEL ? 3 : 10 });
+// Hosted Postgres (Supabase pooler etc.) requires TLS; local dev databases do not.
+const DB_IS_LOCAL = /@(127\.0\.0\.1|localhost)(:|\/|$)/.test(DB_URL);
+const pool = new pg.Pool({
+  connectionString: DB_IS_LOCAL ? DB_URL : DB_URL.replace(/[?&]sslmode=[^&]*/g, ''),
+  ssl: DB_IS_LOCAL ? undefined : { rejectUnauthorized: false },
+  max: ON_VERCEL ? 3 : 10,
+});
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
