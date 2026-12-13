@@ -94,6 +94,31 @@ export const AVATARS: AvatarDef[] = [
     starter: false,
     classHint: 'SWORD',
   },
+  ...([
+    ['av-white-swordsman', 'จอมกระบี่ผ้าขาว', '#cfe4ff', 'SWORD'],
+    ['av-guqin-bard', 'นักดีดกู่ฉิน', '#d8bfa0', 'MAGE'],
+    ['av-taoist-master', 'อาจารย์เต๋า', '#e8d9a8', 'TAOIST'],
+    ['av-elder-sage', 'ปราชญ์ชรา', '#cfd9ea', 'MAGE'],
+    ['av-dragon-monk', 'หลวงพ่อมังกร', '#d9a267', 'TAOIST'],
+    ['av-poison-doctor', 'หมอยาพิษ', '#8fe0a8', 'TAOIST'],
+    ['av-crimson-saint', 'นักบุญชาด', '#ff9f8f', 'SWORD'],
+    ['av-night-veil', 'เงาราตรี', '#9aa6c4', 'SWORD'],
+    ['av-ember-general', 'นายพลเพลิง', '#ff8a5c', 'SWORD'],
+    ['av-fox-spirit', 'จิ้งจอกเก้าหาง', '#ffc06a', 'MAGE'],
+    ['av-starborn-archer', 'ธนูดารา', '#ffe1a0', 'SWORD'],
+    ['av-ice-queen', 'ราชินีน้ำแข็ง', '#9fe0ff', 'MAGE'],
+    ['av-frost-princess', 'เจ้าหญิงเหมันต์', '#b8e8ff', 'MAGE'],
+    ['av-jade-emperor', 'จักรพรรดิหยก', '#ffe08a', 'TAOIST'],
+    ['av-demon-lord', 'ราชาปีศาจ', '#ff6b6b', 'SWORD'],
+    ['av-storm-rider', 'ผู้ขี่พายุ', '#7fb4ff', 'MAGE'],
+  ] as Array<[string, string, string, ClassType]>).map(([id, nameTH, accent, classHint]) => ({
+    id,
+    nameTH,
+    src: `/art/market/avatars/${id}.jpg`,
+    accent,
+    starter: false,
+    classHint,
+  })),
 ];
 
 export const AVATAR_MAP: Record<string, AvatarDef> = Object.fromEntries(AVATARS.map((avatar) => [avatar.id, avatar]));

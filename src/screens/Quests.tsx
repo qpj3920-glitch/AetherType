@@ -149,7 +149,7 @@ export function Quests({ onNavigate }: { onNavigate: (screen: ScreenId) => void 
           <div className="mt-auto flex flex-wrap gap-2 pt-2">
             <Button variant="gold" size="sm" onClick={() => onNavigate('shop')}>
               <Icon name="shop" size={15} />
-              ใช้รางวัลที่ร้านค้า
+              ใช้รางวัลที่ตลาด
             </Button>
             <Button variant="ghost" size="sm" onClick={() => onNavigate('leaderboard')}>
               ดูอันดับ

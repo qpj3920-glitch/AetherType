@@ -155,7 +155,7 @@ interface Palette {
   primary: string;
   secondary: string;
   glow: string;
-  shape: 'spark' | 'petal' | 'bolt' | 'ink';
+  shape: 'spark' | 'petal' | 'bolt' | 'ink' | 'shard' | 'star' | 'ember' | 'void';
 }
 
 const VFX_PALETTE: Record<EquippedSkins['vfxSkinId'], Palette> = {
@@ -163,6 +163,10 @@ const VFX_PALETTE: Record<EquippedSkins['vfxSkinId'], Palette> = {
   SAKURA: { primary: '#f3a6c0', secondary: '#ffe2ec', glow: 'rgba(243,166,192,0.48)', shape: 'petal' },
   LIGHTNING: { primary: '#a99bff', secondary: '#e6e2ff', glow: 'rgba(169,155,255,0.5)', shape: 'bolt' },
   INK: { primary: '#cbb58c', secondary: '#6f8478', glow: 'rgba(203,181,140,0.32)', shape: 'ink' },
+  FROST: { primary: '#9fd8ff', secondary: '#eaf8ff', glow: 'rgba(159,216,255,0.5)', shape: 'shard' },
+  STARDUST: { primary: '#ffe08a', secondary: '#c9b8ff', glow: 'rgba(255,224,138,0.48)', shape: 'star' },
+  PHOENIX: { primary: '#ffb347', secondary: '#ff6a45', glow: 'rgba(255,140,72,0.55)', shape: 'ember' },
+  VOID: { primary: '#b98cff', secondary: '#6a3bd8', glow: 'rgba(185,140,255,0.55)', shape: 'void' },
 };
 
 const BOSS_TINT: Record<EquippedSkins['vfxSkinId'], { a: string; b: string }> = {
@@ -170,6 +174,10 @@ const BOSS_TINT: Record<EquippedSkins['vfxSkinId'], { a: string; b: string }> = 
   SAKURA: { a: '#d68aa5', b: '#ffd8e6' },
   LIGHTNING: { a: '#8b7fe0', b: '#cfc9ff' },
   INK: { a: '#8a7a5c', b: '#6c7d72' },
+  FROST: { a: '#7fb8dd', b: '#ddf3ff' },
+  STARDUST: { a: '#d8b45f', b: '#cfc0ff' },
+  PHOENIX: { a: '#e07a3c', b: '#ffd0a8' },
+  VOID: { a: '#7b53c9', b: '#d9c6ff' },
 };
 
 const CLASS_AVATAR: Record<ClassType, string> = {
@@ -238,7 +246,7 @@ function CardIcon({ id }: { id: CardId }) {
   );
 }
 
-type ParticleKind = 'spark' | 'petal' | 'bolt' | 'ink' | 'ring' | 'number' | 'tracer';
+type ParticleKind = 'spark' | 'petal' | 'bolt' | 'ink' | 'shard' | 'star' | 'ember' | 'void' | 'ring' | 'number' | 'tracer';
 
 interface Particle {
   active: boolean;
@@ -347,6 +355,60 @@ function drawParticle(ctx: CanvasRenderingContext2D, p: Particle): void {
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.size * (0.8 + progress), 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (p.kind === 'shard') {
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.angle);
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.accent;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(0, -p.size * 1.5);
+    ctx.lineTo(p.size * 0.55, 0);
+    ctx.lineTo(0, p.size * 1.5);
+    ctx.lineTo(-p.size * 0.55, 0);
+    ctx.closePath();
+    ctx.fill();
+  } else if (p.kind === 'star') {
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.angle);
+    ctx.strokeStyle = p.color;
+    ctx.fillStyle = p.accent;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = Math.max(1, p.size * 0.24);
+    ctx.beginPath();
+    ctx.moveTo(0, -p.size * 1.8);
+    ctx.lineTo(0, p.size * 1.8);
+    ctx.moveTo(-p.size * 1.8, 0);
+    ctx.lineTo(p.size * 1.8, 0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, p.size * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (p.kind === 'ember') {
+    const gradient = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 2.2);
+    gradient.addColorStop(0, p.accent);
+    gradient.addColorStop(0.45, p.color);
+    gradient.addColorStop(1, 'rgba(255,90,40,0)');
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (p.kind === 'void') {
+    const gradient = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 2);
+    gradient.addColorStop(0, 'rgba(10,6,20,0.9)');
+    gradient.addColorStop(0.55, p.color);
+    gradient.addColorStop(1, 'rgba(90,40,180,0)');
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = p.accent;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha *= 0.6;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * (0.9 + progress * 1.4), 0, Math.PI * 2);
     ctx.stroke();
   } else if (p.kind === 'ring') {
     ctx.strokeStyle = p.color;
@@ -548,7 +610,7 @@ export function BattleArena({
           accent,
           angle: shape === 'bolt' ? Math.atan2(vy, vx) : Math.random() * Math.PI * 2,
           spin: (Math.random() - 0.5) * 7,
-          gravity: shape === 'petal' ? 34 : shape === 'ink' ? -12 : 60,
+          gravity: shape === 'petal' ? 34 : shape === 'ink' || shape === 'ember' || shape === 'star' ? -14 : 60,
         });
       }
     };

@@ -26,8 +26,8 @@ export const DEFAULT_EQUIPPED: EquippedSkins = {
   sfxSkinId: 'DEFAULT',
 };
 
-const VFX_IDS: VfxSkinId[] = ['DEFAULT', 'SAKURA', 'LIGHTNING', 'INK'];
-const SFX_IDS: SfxSkinId[] = ['DEFAULT', 'MECH_BLUE', 'GUQIN', 'CRYSTAL'];
+const VFX_IDS: VfxSkinId[] = ['DEFAULT', 'SAKURA', 'LIGHTNING', 'INK', 'FROST', 'STARDUST', 'PHOENIX', 'VOID'];
+const SFX_IDS: SfxSkinId[] = ['DEFAULT', 'MECH_BLUE', 'GUQIN', 'CRYSTAL', 'SWORD', 'BELL', 'DRUM', 'STORM'];
 const CLASS_IDS: ClassType[] = ['SWORD', 'MAGE', 'TAOIST'];
 const KNOWN_ITEM_IDS = new Set(Object.keys(SHOP_ITEM_MAP));
 

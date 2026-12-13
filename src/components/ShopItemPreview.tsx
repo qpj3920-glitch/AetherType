@@ -1,4 +1,5 @@
 import { avatarFor } from '../lib/gameData';
+import { cn } from '../lib/cn';
 import type { ShopItem } from '../types';
 import { Avatar } from './Avatar';
 import { BannerArt } from './BannerArt';
@@ -6,33 +7,31 @@ import { BannerArt } from './BannerArt';
 export function ShopItemPreview({
   item,
   avatarId,
-  frameId,
+  size = 'card',
 }: {
   item: ShopItem;
   avatarId: string;
-  frameId: string;
+  size?: 'card' | 'modal';
 }) {
+  const big = size === 'modal';
   switch (item.category) {
     case 'AVATAR':
       return (
         <div className="relative h-full w-full">
           <img
-            src={avatarFor(item.id).src}
+            src={item.art ?? avatarFor(item.id).src}
             alt=""
-            className="h-full w-full object-cover object-[50%_30%]"
-            loading="lazy"
+            className={cn('h-full w-full object-cover', big ? 'object-[50%_22%]' : 'object-[50%_30%]')}
+            loading="eager"
             decoding="async"
           />
           <span className="absolute inset-0 bg-gradient-to-t from-[#0b0b13] via-transparent to-transparent" />
-          <span className="absolute inset-0 grid place-items-center bg-black/25">
-            <Avatar avatarId={item.id} frameId={frameId} size={64} decorative />
-          </span>
         </div>
       );
     case 'FRAME':
       return (
-        <div className="grid h-full w-full place-items-center bg-[radial-gradient(circle_at_50%_45%,#17251f,#08080f_72%)]">
-          <Avatar avatarId={avatarId} frameId={item.id} size={62} decorative />
+        <div className="relative grid h-full w-full place-items-center bg-[radial-gradient(circle_at_50%_45%,#17251f,#08080f_72%)]">
+          <Avatar avatarId={avatarId} frameId={item.id} size={big ? 132 : 72} decorative />
         </div>
       );
     case 'BANNER':
@@ -43,8 +42,26 @@ export function ShopItemPreview({
       );
     case 'TITLE':
       return (
-        <div className="grid h-full w-full place-items-center bg-[radial-gradient(circle_at_50%_50%,#241f12,#08080f_75%)] px-2">
-          <span className="title-ribbon text-center text-[0.78rem] leading-tight">{item.nameTH}</span>
+        <div className="relative grid h-full w-full place-items-center overflow-hidden bg-[radial-gradient(circle_at_50%_50%,#241f12,#08080f_75%)] px-2">
+          <span className="relative grid w-full place-items-center">
+            {item.plateArt ? (
+              <img
+                src={item.plateArt}
+                alt=""
+                className={cn('w-full object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.55)]', big ? 'max-h-[190px]' : 'max-h-[92%]')}
+                loading="eager"
+                decoding="async"
+              />
+            ) : null}
+            <span
+              className={cn(
+                'title-ribbon absolute text-center leading-tight',
+                big ? 'text-[1.15rem]' : 'text-[0.78rem]',
+              )}
+            >
+              {item.nameTH}
+            </span>
+          </span>
         </div>
       );
     case 'VFX':

@@ -7,53 +7,79 @@ import { useToast } from '../components/Toast';
 import { cn } from '../lib/cn';
 import { equippedValueFor, SLOT_FOR_CATEGORY } from '../lib/equipped';
 import { formatNumber } from '../lib/format';
-import { PURCHASABLE_ITEMS, RARITY_LABELS, SHOP_CATEGORIES, SHOP_ITEMS } from '../lib/shop';
+import { MARKET_HERO, RARITY_META, RARITY_ORDER } from '../lib/market';
+import { PURCHASABLE_ITEMS, SHOP_CATEGORIES, SHOP_ITEMS } from '../lib/shop';
+import { isMarketMuted, playPurchase, playRarityCast, playRaritySlash, playRarityTap, setMarketMuted } from '../lib/uiSound';
 import { useGame } from '../state/GameContext';
 import type { ScreenId, ShopCategory, ShopItem } from '../types';
 
-type Filter = ShopCategory | 'ALL';
+type CategoryFilter = ShopCategory | 'ALL';
+type RarityFilter = ShopItem['rarity'] | 'ALL';
 
 const CATEGORY_LABEL: Record<ShopCategory, string> = {
-  AVATAR: 'อวาตาร์',
+  AVATAR: 'ตัวละคร',
   FRAME: 'กรอบ',
-  BANNER: 'แบนเนอร์',
+  BANNER: 'ฉากหลัง',
   TITLE: 'ฉายา',
   VFX: 'เอฟเฟกต์',
   SFX: 'เสียง',
 };
 
-const RARITY_STYLE: Record<ShopItem['rarity'], string> = {
-  COMMON: 'border-line-2/70 text-faint',
-  RARE: 'border-[#4f8cff]/35 text-[#8fb6ff]',
-  EPIC: 'border-violet/35 text-violet',
-  MYTHIC: 'border-gold/40 text-gold',
-};
+function priceLabel(item: ShopItem): string {
+  return formatNumber(item.price);
+}
 
 export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void }) {
   const { profile, buy, equip } = useGame();
   const toast = useToast();
-  const [filter, setFilter] = useState<Filter>('ALL');
+  const [category, setCategory] = useState<CategoryFilter>('ALL');
+  const [rarity, setRarity] = useState<RarityFilter>('ALL');
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [muted, setMuted] = useState(isMarketMuted);
 
   const items = useMemo(() => {
-    const list = filter === 'ALL' ? PURCHASABLE_ITEMS : PURCHASABLE_ITEMS.filter((item) => item.category === filter);
-    return [...list].sort((a, b) => {
-      const rating = ['COMMON', 'RARE', 'EPIC', 'MYTHIC'];
-      return rating.indexOf(a.rarity) - rating.indexOf(b.rarity) || a.price - b.price;
-    });
-  }, [filter]);
+    const list = PURCHASABLE_ITEMS.filter((item) => category === 'ALL' || item.category === category).filter(
+      (item) => rarity === 'ALL' || item.rarity === rarity,
+    );
+    return [...list].sort(
+      (a, b) => RARITY_META[a.rarity].order - RARITY_META[b.rarity].order || a.price - b.price,
+    );
+  }, [category, rarity]);
+
+  const counts = useMemo(() => {
+    const base: Record<RarityFilter, number> = { ALL: 0, COMMON: 0, RARE: 0, EPIC: 0, MYTHIC: 0, LEGENDARY: 0 };
+    for (const item of PURCHASABLE_ITEMS) {
+      if (category !== 'ALL' && item.category !== category) continue;
+      base.ALL += 1;
+      base[item.rarity] += 1;
+    }
+    return base;
+  }, [category]);
+
+  const spotlight = useMemo(
+    () =>
+      [...PURCHASABLE_ITEMS]
+        .sort((a, b) => RARITY_META[b.rarity].order - RARITY_META[a.rarity].order || b.price - a.price)
+        .slice(0, 3),
+    [],
+  );
 
   if (!profile) return null;
 
   const ownedSet = new Set(profile.owned);
   const ownedCount = SHOP_ITEMS.filter((item) => item.price === 0 || ownedSet.has(item.id)).length;
+  const active = activeId ? SHOP_ITEMS.find((item) => item.id === activeId) ?? null : null;
+  const isOwned = (item: ShopItem) => item.price === 0 || ownedSet.has(item.id);
+  const isEquipped = (item: ShopItem) => equippedValueFor(profile, item.category) === item.id;
 
   const handleBuy = (item: ShopItem) => {
     const result = buy(item.id);
     if (result.ok) {
+      playPurchase(item.rarity);
       toast.push({
         tone: 'success',
         title: `ซื้อ ${item.nameTH} สำเร็จ`,
-        description: 'ไอเทมอยู่ในคลังแล้ว กด “สวมใส่” เพื่อใช้ทันที',
+        description: `${RARITY_META[item.rarity].labelTH} · อยู่ในคลังแล้ว กด “สวมใส่” เพื่อใช้ทันที`,
       });
     } else {
       toast.push({ tone: 'error', title: 'ซื้อไม่สำเร็จ', description: result.error });
@@ -61,43 +87,119 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
   };
 
   const handleEquip = (item: ShopItem) => {
-    const slot = SLOT_FOR_CATEGORY[item.category];
-    const result = equip(slot, item.id);
+    const result = equip(SLOT_FOR_CATEGORY[item.category], item.id);
     if (result.ok) {
+      playRaritySlash(item.rarity);
       toast.push({ tone: 'success', title: `สวมใส่ ${item.nameTH} แล้ว` });
     } else {
       toast.push({ tone: 'error', title: 'สวมใส่ไม่สำเร็จ', description: result.error });
     }
   };
 
+  const openDetail = (item: ShopItem) => {
+    playRarityTap(item.rarity);
+    playRarityCast(item.rarity);
+    setActiveId(item.id);
+  };
+
+  const toggleSound = () => {
+    const next = !muted;
+    setMuted(next);
+    setMarketMuted(next);
+    if (!next) playRarityTap('RARE');
+  };
+
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-[26px] border border-line bg-surface">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-[radial-gradient(circle_at_82%_18%,rgba(233,201,127,0.16),transparent_46%),radial-gradient(circle_at_8%_90%,rgba(94,227,179,0.12),transparent_44%)]"
+        <img
+          src={MARKET_HERO}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover opacity-55"
+          loading="eager"
+          decoding="async"
         />
-        <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
+        <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(100deg,rgba(8,8,15,0.94),rgba(8,8,15,0.55)_52%,rgba(8,8,15,0.2)),radial-gradient(circle_at_85%_15%,rgba(240,192,74,0.22),transparent_46%)]" />
+        <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-7">
           <div className="min-w-0">
-            <p className="eyebrow">ตลาดวิญญาณ · รอบใหม่ทุกเที่ยงคืน</p>
-            <h1 className="display-2 mt-2 text-text">ของดีมีไว้ครอบครอง</h1>
-            <p className="lede mt-2 max-w-[52ch]">
-              หินวิญญาณได้จากทุกการต่อสู้ หยกจักรพรรดิได้จากภารกิจรายวันเท่านั้น
-              ซื้อแล้วสวมใส่ได้ทันทีโดยไม่ต้องออกจากร้าน
+            <p className="eyebrow">ตลาดวิญญาณ · ของสะสมห้าระดับ</p>
+            <h1 className="display-2 mt-2 text-text">ยิ่งหายาก ยิ่งเจิดจ้า</h1>
+            <p className="lede mt-2 max-w-[54ch]">
+              ตัวละคร กรอบ ฉากหลัง ฉายา เอฟเฟกต์ และชุดเสียงครบทุกอารมณ์
+              ของระดับสูงมีเอฟเฟกต์และเสียงเฉพาะตัว ราคาสูงตามระดับความหายาก
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <CurrencyChip kind="stone" amount={profile.currencies.spiritStones} />
             <CurrencyChip kind="jade" amount={profile.currencies.imperialJade} />
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-pressed={!muted}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-void/60 px-3 py-1.5 text-[0.7rem] text-muted transition hover:text-text"
+            >
+              {muted ? 'เสียงปิด' : 'เสียงเปิด'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('profile')}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-void/60 px-3 py-1.5 text-[0.7rem] text-muted transition hover:text-text"
+            >
+              ไปจัดโปรไฟล์
+            </button>
           </div>
         </div>
       </section>
 
       <section>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="eyebrow">ไฮไลต์ประจำร้าน</p>
+            <h2 className="h-section mt-1">ของหายากที่ใครก็หมายตา</h2>
+          </div>
+          <p className="text-[0.72rem] text-faint">
+            สะสมแล้ว {formatNumber(ownedCount)} จาก {formatNumber(SHOP_ITEMS.length)} ชิ้น
+          </p>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {spotlight.map((item) => {
+            const meta = RARITY_META[item.rarity];
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => openDetail(item)}
+                className="group relative overflow-hidden rounded-[20px] border bg-surface text-left transition hover:-translate-y-0.5"
+                style={{ borderColor: meta.ring, boxShadow: `0 14px 36px -22px ${meta.glow}` }}
+              >
+                <div className="relative aspect-[16/9] w-full overflow-hidden">
+                  <ShopItemPreview item={item} avatarId={profile.equipped.avatarId} />
+                  <span className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-transparent" />
+                  <span
+                    className="absolute left-2 top-2 rounded-full px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-[0.12em]"
+                    style={{ background: 'rgba(8,8,15,0.72)', color: meta.accent, border: `1px solid ${meta.ring}` }}
+                  >
+                    {meta.labelTH}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 px-3 pb-3 pt-2">
+                  <span className="min-w-0 truncate text-[0.82rem] text-text">{item.nameTH}</span>
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[0.76rem]" style={{ color: meta.text }}>
+                    <Icon name={item.currency === 'JADE' ? 'jade' : 'stone'} size={13} />
+                    {priceLabel(item)}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section>
         <SectionHeader
-          eyebrow="คลังสะสม"
-          title="ไอเทมทั้งหมดในร้าน"
-          description={`สะสมแล้ว ${formatNumber(ownedCount)} จาก ${formatNumber(SHOP_ITEMS.length)} ชิ้น · แสดงเฉพาะไอเทมที่ต้องปลดล็อก`}
+          eyebrow="ตลาดรวม"
+          title="เลือกของให้เข้ากับสำนักของคุณ"
+          description="กรองตามหมวดและระดับความหายาก ทุกชิ้นมีภาพ เอฟเฟกต์ และเสียงตามระดับของมัน"
           action={
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-void/60 px-3 py-1 text-[0.7rem] text-muted">
               <Icon name="lock" size={12} />
@@ -108,117 +210,104 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
 
         <div className="scroll-thin -mx-4 mt-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
           <Segmented
-            ariaLabel="หมวดไอเทมในร้าน"
-            value={filter}
-            onChange={setFilter}
-            options={SHOP_CATEGORIES.map((category) => ({ value: category.id, label: category.label }))}
+            ariaLabel="หมวดไอเทมในตลาด"
+            value={category}
+            onChange={setCategory}
+            options={SHOP_CATEGORIES.map((entry) => ({
+              value: entry.id,
+              label: entry.id === 'ALL' ? 'ทั้งหมด' : CATEGORY_LABEL[entry.id],
+            }))}
             className="w-max min-w-full sm:min-w-0"
           />
         </div>
 
+        <div className="scroll-thin -mx-4 mt-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          <div className="flex w-max gap-2">
+            {(['ALL', ...RARITY_ORDER] as RarityFilter[]).map((key) => {
+              const meta = key === 'ALL' ? null : RARITY_META[key];
+              const selected = rarity === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setRarity(key);
+                    if (key !== 'ALL') playRarityTap(key);
+                  }}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.72rem] transition',
+                    selected ? 'bg-white/10 text-text' : 'border-line bg-void/50 text-muted hover:text-text',
+                  )}
+                  style={
+                    meta
+                      ? {
+                          borderColor: selected ? meta.ring : 'rgba(255,255,255,0.10)',
+                          color: selected ? meta.text : undefined,
+                        }
+                      : undefined
+                  }
+                >
+                  {meta ? <span className="h-1.5 w-1.5 rounded-full" style={{ background: meta.accent }} /> : null}
+                  {key === 'ALL' ? 'ทุกระดับ' : meta?.labelTH}
+                  <span className="text-[0.64rem] text-faint">{counts[key]}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {items.length === 0 ? (
           <div className="panel mt-4">
-            <EmptyState
-              icon="shop"
-              title="หมวดนี้ยังว่างอยู่"
-              description="ยังไม่มีไอเทมในหมวดที่เลือก ลองดูหมวดอื่นหรือกลับไปเลือกทั้งหมด"
-              action={
-                <Button variant="secondary" size="sm" onClick={() => setFilter('ALL')}>
-                  ดูไอเทมทั้งหมด
-                </Button>
-              }
-            />
+            <EmptyState title="ยังไม่มีของในหมวดนี้" description="ลองเลือกหมวดหรือระดับความหายากอื่นดู" />
           </div>
         ) : (
-          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
             {items.map((item) => {
-              const owned = ownedSet.has(item.id);
-              const current = owned && equippedValueFor(profile, item.category) === item.id;
-              const balance =
-                item.currency === 'JADE' ? profile.currencies.imperialJade : profile.currencies.spiritStones;
-              const affordable = balance >= item.price;
-              const missing = Math.max(0, item.price - balance);
-
+              const meta = RARITY_META[item.rarity];
+              const owned = isOwned(item);
+              const equipped = isEquipped(item);
               return (
                 <article
                   key={item.id}
-                  className={cn(
-                    'group flex flex-col overflow-hidden rounded-2xl border bg-surface/70 transition duration-200',
-                    current ? 'border-jade/50' : 'border-line hover:border-line-2',
-                  )}
+                  className="group relative flex flex-col overflow-hidden rounded-[18px] border bg-surface transition hover:-translate-y-0.5"
+                  style={{ borderColor: owned ? 'rgba(255,255,255,0.12)' : meta.ring, boxShadow: `0 12px 30px -24px ${meta.glow}` }}
                 >
-                  <div className="relative aspect-[4/3] overflow-hidden">
-                    <ShopItemPreview
-                      item={item}
-                      avatarId={profile.equipped.avatarId}
-                      frameId={profile.equipped.frameId}
-                    />
+                  <button type="button" onClick={() => openDetail(item)} className="relative aspect-square w-full overflow-hidden" aria-label={`ดูรายละเอียด ${item.nameTH}`}>
+                    <ShopItemPreview item={item} avatarId={profile.equipped.avatarId} />
+                    <span className="absolute inset-0 bg-gradient-to-t from-[#0b0b13]/85 via-transparent to-transparent" />
                     <span
-                      className={cn(
-                        'absolute left-2 top-2 rounded-full border bg-black/55 px-2 py-0.5 text-[0.58rem] tracking-[0.1em] backdrop-blur',
-                        RARITY_STYLE[item.rarity],
-                      )}
+                      className="absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[0.55rem] font-semibold uppercase tracking-[0.1em]"
+                      style={{ background: 'rgba(8,8,15,0.7)', color: meta.accent, border: `1px solid ${meta.ring}` }}
                     >
-                      {RARITY_LABELS[item.rarity]}
+                      {meta.labelTH}
                     </span>
-                    {current ? (
-                      <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-jade px-2 py-0.5 text-[0.58rem] font-medium text-void">
-                        <Icon name="check" size={10} strokeWidth={2.6} />
+                    {equipped ? (
+                      <span className="absolute right-1.5 top-1.5 rounded-full border border-jade/40 bg-jade/15 px-1.5 py-0.5 text-[0.55rem] text-jade">
                         ใช้อยู่
                       </span>
                     ) : owned ? (
-                      <span className="absolute right-2 top-2 rounded-full border border-jade/40 bg-black/60 px-2 py-0.5 text-[0.58rem] text-jade backdrop-blur">
+                      <span className="absolute right-1.5 top-1.5 rounded-full border border-line bg-void/70 px-1.5 py-0.5 text-[0.55rem] text-muted">
                         มีแล้ว
                       </span>
                     ) : null}
-                  </div>
-
-                  <div className="flex flex-1 flex-col p-3">
-                    <h3 className="truncate text-[0.82rem] text-text">{item.nameTH}</h3>
-                    <p className="mt-1 text-[0.66rem] leading-relaxed text-faint">{item.descTH}</p>
-
-                    <div className="mt-4 flex items-center justify-between gap-2">
-                      <span
-                        className={cn(
-                          'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.68rem]',
-                          item.currency === 'JADE'
-                            ? 'border-gold/30 bg-gold/5 text-gold'
-                            : 'border-jade/25 bg-jade/5 text-jade',
-                        )}
-                      >
-                        <Icon name={item.currency === 'JADE' ? 'jade' : 'stone'} size={12} />
-                        <span className="num">{formatNumber(item.price)}</span>
-                      </span>
-                      <span className="text-[0.6rem] text-faint">{CATEGORY_LABEL[item.category]}</span>
+                  </button>
+                  <div className="flex flex-1 flex-col gap-2 p-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-[0.8rem] text-text">{item.nameTH}</p>
+                      <p className="mt-0.5 line-clamp-2 text-[0.62rem] leading-snug text-faint">{item.descTH}</p>
                     </div>
-
-                    <div className="mt-2.5">
-                      {current ? (
-                        <span className="inline-flex min-h-10 w-full items-center justify-center rounded-full border border-jade/30 text-[0.72rem] text-jade">
-                          สวมใส่อยู่
-                        </span>
-                      ) : owned ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="w-full rounded-full"
-                          onClick={() => handleEquip(item)}
-                          disabled={!SLOT_FOR_CATEGORY[item.category]}
-                        >
-                          สวมใส่
+                    <div className="mt-auto flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 text-[0.72rem]" style={{ color: meta.text }}>
+                        <Icon name={item.currency === 'JADE' ? 'jade' : 'stone'} size={12} />
+                        {priceLabel(item)}
+                      </span>
+                      {owned ? (
+                        <Button size="sm" variant={equipped ? 'ghost' : 'secondary'} disabled={equipped} onClick={() => handleEquip(item)}>
+                          {equipped ? 'ใช้อยู่' : 'สวมใส่'}
                         </Button>
                       ) : (
-                        <Button
-                          variant={affordable ? 'primary' : 'secondary'}
-                          size="sm"
-                          className="w-full rounded-full"
-                          onClick={() => handleBuy(item)}
-                          disabled={!affordable}
-                          title={affordable ? undefined : `ขาดอีก ${formatNumber(missing)}`}
-                        >
-                          {affordable
-                            ? 'ซื้อ'
-                            : `ขาดอีก ${formatNumber(missing)} ${item.currency === 'JADE' ? 'หยก' : 'หิน'}`}
+                        <Button size="sm" onClick={() => handleBuy(item)}>
+                          ซื้อ
                         </Button>
                       )}
                     </div>
@@ -230,29 +319,72 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
         )}
       </section>
 
-      <section className="panel grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
-        <div>
-          <p className="eyebrow">ทางได้มาซึ่งหยก</p>
-          <h2 className="h-sub mt-1">ทำภารกิจรายวันให้ครบ 3 ข้อ</h2>
-          <p className="mt-1.5 text-[0.78rem] leading-relaxed text-muted">
-            หยกจักรพรรดิไม่ได้ดรอปจากการต่อสู้ — มีเพียงภารกิจรายวันเท่านั้นที่มอบให้
-            และรีเซ็ตทุกเที่ยงคืนตามเวลาท้องถิ่นของคุณ
-          </p>
-        </div>
-        <div className="flex flex-col items-start justify-center gap-2 sm:items-end">
-          <Button variant="gold" size="sm" onClick={() => onNavigate('quests')}>
-            <Icon name="quest" size={15} />
-            ไปที่ภารกิจรายวัน
-          </Button>
-          <button
-            type="button"
-            onClick={() => onNavigate('profile')}
-            className="text-[0.72rem] text-jade transition hover:text-[#8ff2d1]"
+      <p className="text-center text-[0.68rem] text-faint">
+        ราคาเรียงตามระดับ: ทั่วไป 320–900 หิน · หายาก 1,400–2,900 หิน · มหากาพย์ 3,600–6,800 หิน · ในตำนาน 9–15 หยก · ตำนานสูงสุด 24–36 หยก
+      </p>
+
+      {active ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[#05050b]/80 p-4" role="dialog" aria-modal="true" aria-label={active.nameTH}>
+          <button type="button" aria-label="ปิด" className="absolute inset-0 cursor-default" onClick={() => setActiveId(null)} />
+          <div
+            className="relative z-10 w-full max-w-lg overflow-hidden rounded-[24px] border bg-surface shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]"
+            style={{ borderColor: RARITY_META[active.rarity].ring }}
           >
-            จัดการไอเทมที่สะสมไว้ →
-          </button>
+            <div className="relative aspect-[16/10] w-full overflow-hidden">
+              <ShopItemPreview item={active} avatarId={profile.equipped.avatarId} size="modal" />
+              <span className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-transparent" />
+              <span
+                className="absolute left-3 top-3 rounded-full px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.14em]"
+                style={{
+                  background: 'rgba(8,8,15,0.78)',
+                  color: RARITY_META[active.rarity].accent,
+                  border: `1px solid ${RARITY_META[active.rarity].ring}`,
+                }}
+              >
+                {RARITY_META[active.rarity].labelTH} · {CATEGORY_LABEL[active.category]}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveId(null)}
+                className="absolute right-3 top-3 rounded-full border border-line bg-void/70 px-2.5 py-1 text-[0.68rem] text-muted hover:text-text"
+              >
+                ปิด
+              </button>
+            </div>
+            <div className="space-y-3 p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="h-section text-text">{active.nameTH}</h3>
+                  <p className="mt-1 text-[0.76rem] leading-relaxed text-muted">{active.descTH}</p>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-void/60 px-2.5 py-1 text-[0.78rem] text-text">
+                  <Icon name={active.currency === 'JADE' ? 'jade' : 'stone'} size={14} />
+                  {priceLabel(active)}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => (active.category === 'SFX' ? playRarityCast(active.rarity) : playRaritySlash(active.rarity))}
+                >
+                  ลองเอฟเฟกต์ / เสียง
+                </Button>
+                {isOwned(active) ? (
+                  <Button size="sm" disabled={isEquipped(active)} onClick={() => handleEquip(active)}>
+                    {isEquipped(active) ? 'กำลังใช้อยู่' : 'สวมใส่ทันที'}
+                  </Button>
+                ) : (
+                  <Button size="sm" onClick={() => handleBuy(active)}>
+                    ซื้อในราคา {priceLabel(active)} {active.currency === 'JADE' ? 'หยก' : 'หิน'}
+                  </Button>
+                )}
+              </div>
+              <p className="text-[0.66rem] text-faint">ระดับ {RARITY_META[active.rarity].labelTH} · {RARITY_META[active.rarity].priceHint}</p>
+            </div>
+          </div>
         </div>
-      </section>
+      ) : null}
     </div>
   );
 }

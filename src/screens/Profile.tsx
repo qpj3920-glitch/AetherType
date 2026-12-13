@@ -17,6 +17,7 @@ import { playerRankPosition } from '../lib/leaderboard';
 import { getRank } from '../lib/rank';
 import { downloadSave, parseSaveText } from '../lib/save';
 import { SHOP_ITEMS } from '../lib/shop';
+import { playRaritySlash } from '../lib/uiSound';
 import { useGame } from '../state/GameContext';
 import type {
   LanguageMode,
@@ -87,6 +88,7 @@ export function Profile({ onNavigate }: { onNavigate: (screen: ScreenId) => void
     if (!slot) return;
     const result = equip(slot, item.id);
     if (result.ok) {
+      playRaritySlash(item.rarity);
       toast.push({ tone: 'success', title: `สวมใส่ ${item.nameTH} แล้ว` });
     } else {
       toast.push({ tone: 'error', title: 'สวมใส่ไม่สำเร็จ', description: result.error });
@@ -149,7 +151,7 @@ export function Profile({ onNavigate }: { onNavigate: (screen: ScreenId) => void
         description="เลือกอวาตาร์ กรอบ แบนเนอร์ ฉายา และสกินการพิมพ์ ห้าส่วนนี้เปลี่ยนได้ทันทีและบันทึกอัตโนมัติ"
         action={
           <Button size="sm" variant="ghost" onClick={() => onNavigate('shop')} rightIcon={<Icon name="chevron-right" size={15} />}>
-            ไปร้านค้า
+            ไปตลาด
           </Button>
         }
       />
@@ -248,7 +250,7 @@ export function Profile({ onNavigate }: { onNavigate: (screen: ScreenId) => void
                 onClick={() => onNavigate('shop')}
                 className="text-jade transition hover:text-[#8ff2d1]"
               >
-                ไปที่ร้านค้า
+                ไปที่ตลาด
               </button>
             </p>
           </section>
@@ -325,7 +327,7 @@ export function Profile({ onNavigate }: { onNavigate: (screen: ScreenId) => void
         )}
       >
         <div className="relative aspect-[4/3] overflow-hidden">
-          <ShopItemPreview item={item} avatarId={profile!.equipped.avatarId} frameId={profile!.equipped.frameId} />
+          <ShopItemPreview item={item} avatarId={profile!.equipped.avatarId} />
           {!owned ? (
             <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-line bg-black/55 px-2 py-0.5 text-[0.6rem] text-muted backdrop-blur">
               <Icon name="lock" size={10} />

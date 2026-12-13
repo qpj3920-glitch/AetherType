@@ -1,4 +1,5 @@
 import type { ShopItem } from '../types';
+import { MARKET_ITEMS } from './market';
 
 export const SHOP_ITEMS: ShopItem[] = [
   {
@@ -244,6 +245,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     currency: 'JADE',
     rarity: 'EPIC',
   },
+  ...MARKET_ITEMS,
 ];
 
 export const DEFAULT_OWNED: string[] = [
@@ -276,4 +278,5 @@ export const RARITY_LABELS: Record<ShopItem['rarity'], string> = {
   RARE: 'หายาก',
   EPIC: 'มหากาพย์',
   MYTHIC: 'ในตำนาน',
+  LEGENDARY: 'ตำนานสูงสุด',
 };

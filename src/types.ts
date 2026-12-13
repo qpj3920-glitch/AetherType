@@ -6,8 +6,8 @@ export interface EquippedSkins {
   frameId: string;
   bannerId: string;
   titleId: string;
-  vfxSkinId: 'DEFAULT' | 'SAKURA' | 'LIGHTNING' | 'INK';
-  sfxSkinId: 'DEFAULT' | 'MECH_BLUE' | 'GUQIN' | 'CRYSTAL';
+  vfxSkinId: 'DEFAULT' | 'SAKURA' | 'LIGHTNING' | 'INK' | 'FROST' | 'STARDUST' | 'PHOENIX' | 'VOID';
+  sfxSkinId: 'DEFAULT' | 'MECH_BLUE' | 'GUQIN' | 'CRYSTAL' | 'SWORD' | 'BELL' | 'DRUM' | 'STORM';
 }
 
 export interface BattleResult {
@@ -105,7 +105,10 @@ export interface ShopItem {
   descTH: string;
   price: number;
   currency: 'STONE' | 'JADE';
-  rarity: 'COMMON' | 'RARE' | 'EPIC' | 'MYTHIC';
+  rarity: 'COMMON' | 'RARE' | 'EPIC' | 'MYTHIC' | 'LEGENDARY';
+  art?: string;
+  plateArt?: string;
+  accent?: string;
 }
 
 export type QuestMetric = 'bosses' | 'combo' | 'accuracy';

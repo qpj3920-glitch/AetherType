@@ -2,6 +2,7 @@ import { cn } from '../lib/cn';
 import { formatNumber, levelInfo } from '../lib/format';
 import { getRank } from '../lib/rank';
 import { SHOP_ITEM_MAP } from '../lib/shop';
+import { RARITY_META } from '../lib/market';
 import type { PlayerProfile } from '../types';
 import { Avatar } from './Avatar';
 import { BannerArt } from './BannerArt';
@@ -19,7 +20,9 @@ export function ProfileCard({
 }) {
   const stats = profile.stats[profile.league];
   const rank = getRank(stats.rp, null);
-  const title = SHOP_ITEM_MAP[profile.equipped.titleId]?.nameTH ?? 'ผู้พเนจร';
+  const titleItem = SHOP_ITEM_MAP[profile.equipped.titleId];
+  const title = titleItem?.nameTH ?? 'ผู้พเนจร';
+  const titleMeta = titleItem ? RARITY_META[titleItem.rarity] : null;
   const { level, into, need } = levelInfo(profile.exp);
   const avatarSize = size === 'lg' ? 104 : 84;
 
@@ -43,7 +46,23 @@ export function ProfileCard({
           <h3 className="font-display text-xl leading-tight text-text">{profile.ign}</h3>
           <ClassBadge classType={profile.classType} withName={false} />
         </div>
-        <p className="title-ribbon mt-1 text-[0.82rem]">{title}</p>
+        <span className="relative mt-1 inline-grid max-w-full place-items-center">
+          {titleItem?.plateArt ? (
+            <img
+              src={titleItem.plateArt}
+              alt=""
+              className="h-9 w-auto max-w-[240px] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.45)]"
+              loading="lazy"
+              decoding="async"
+            />
+          ) : null}
+          <span
+            className={cn('title-ribbon text-[0.82rem]', titleItem?.plateArt && 'absolute px-3 text-center leading-none')}
+            style={titleMeta ? { color: titleMeta.text, textShadow: `0 0 12px ${titleMeta.glow}` } : undefined}
+          >
+            {title}
+          </span>
+        </span>
         <div className="mt-4 flex items-center gap-3">
           <RankSeal rank={rank} size={size === 'lg' ? 60 : 52} />
           <div className="min-w-0 flex-1">

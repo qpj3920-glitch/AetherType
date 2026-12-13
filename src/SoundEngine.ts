@@ -318,6 +318,21 @@ export class SoundEngine {
         this.tone({ freq: freq * 2, dur: 0.2, gain: 0.024, send: 0.55 });
         this.tone({ freq: freq * 3.02, dur: 0.14, gain: 0.012, send: 0.65, when: 0.006 });
         break;
+      case 'SWORD':
+        this.noiseHit({ dur: 0.03, gain: 0.03, freq: 5200, filterType: 'highpass' });
+        this.tone({ freq: freq * 3, type: 'triangle', dur: 0.045, gain: 0.02, filter: 5200 });
+        break;
+      case 'BELL':
+        this.bell(freq * 2, 0.42, 0.02, 0.45);
+        break;
+      case 'DRUM':
+        this.tone({ freq: freq * 0.5, to: freq * 0.34, type: 'sine', dur: 0.11, gain: 0.05, filter: 900 });
+        this.noiseHit({ dur: 0.03, gain: 0.012, freq: 600, filterType: 'lowpass' });
+        break;
+      case 'STORM':
+        this.noiseHit({ dur: 0.05, gain: 0.026, freq: 6400, filterType: 'highpass' });
+        this.tone({ freq: freq * 2.5, to: freq * 1.2, type: 'sawtooth', dur: 0.07, gain: 0.014, filter: 6200 });
+        break;
       default:
         if (this.classType === 'SWORD') {
           this.tone({ freq: freq * 2, type: 'square', dur: 0.032, gain: 0.02, filter: 3400 });
@@ -367,6 +382,18 @@ export class SoundEngine {
       [1046, 1318, 1568].forEach((freq, index) => {
         this.tone({ freq, type: 'sine', dur: 0.5, gain: 0.02, send: 0.7, when: index * 0.04 });
       });
+    } else if (this.skin === 'SWORD') {
+      this.noiseHit({ dur: 0.16, gain: 0.06 * intensity, freq: 4200, filterType: 'highpass', when: 0.01 });
+      this.tone({ freq: 2100, to: 640, type: 'triangle', dur: 0.18, gain: 0.035, filter: 6800 });
+    } else if (this.skin === 'BELL') {
+      this.bell(523.25, 0.9, 0.045 * intensity, 0.6);
+      this.bell(1046.5, 0.6, 0.02, 0.5);
+    } else if (this.skin === 'DRUM') {
+      this.tone({ freq: 92, to: 48, type: 'sine', dur: 0.3, gain: 0.12 * intensity });
+      this.noiseHit({ dur: 0.08, gain: 0.04 * intensity, freq: 380, filterType: 'lowpass', when: 0.01 });
+    } else if (this.skin === 'STORM') {
+      this.noiseHit({ dur: 0.3, gain: 0.06 * intensity, freq: 5600, filterType: 'highpass' });
+      this.tone({ freq: 2400, to: 260, type: 'sawtooth', dur: 0.26, gain: 0.03, filter: 7000 });
     }
 
     if (options.crit) {

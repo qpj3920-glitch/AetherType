@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { cn } from '../lib/cn';
 import { avatarFor } from '../lib/gameData';
+import { RARITY_META } from '../lib/market';
+import { SHOP_ITEM_MAP } from '../lib/shop';
 
 export function Avatar({
   avatarId,
@@ -16,6 +18,7 @@ export function Avatar({
   decorative?: boolean;
 }) {
   const avatar = avatarFor(avatarId);
+  const frameGlow = SHOP_ITEM_MAP[frameId] ? RARITY_META[SHOP_ITEM_MAP[frameId].rarity].glow : null;
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -59,6 +62,7 @@ export function Avatar({
         loading={size <= 96 ? 'eager' : 'lazy'}
         decoding="async"
         className="avatar-frame-img"
+        style={frameGlow ? { filter: `drop-shadow(0 0 7px ${frameGlow})` } : undefined}
       />
     </span>
   );
