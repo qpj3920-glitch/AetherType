@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Avatar } from './Avatar';
 import { Brand } from './Brand';
 import { Icon, type IconName } from './Icon';
@@ -17,6 +17,22 @@ const NAV: Array<{ id: ScreenId; label: string; icon: IconName }> = [
   { id: 'leaderboard', label: 'อันดับ', icon: 'trophy' },
 ];
 
+const DESKTOP_QUERY = '(min-width: 1024px)';
+
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
+
+  useEffect(() => {
+    const query = window.matchMedia(DESKTOP_QUERY);
+    const onChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
+    setIsDesktop(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  return isDesktop;
+}
+
 export function Shell({
   screen,
   onNavigate,
@@ -29,6 +45,7 @@ export function Shell({
   const { profile, storageError } = useGame();
   const { status: authStatus, user, config, signIn } = useAuth();
   const nav = user?.role === 'admin' ? [...NAV, { id: 'admin' as ScreenId, label: 'แอดมิน', icon: 'crown' as IconName }] : NAV;
+  const isDesktop = useIsDesktop();
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -49,40 +66,42 @@ export function Shell({
             <Brand />
           </button>
 
-          <nav className="hidden items-center gap-0.5 lg:flex" aria-label="เมนูหลัก">
-            {NAV.map((item) => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                className="nav-link"
-                data-active={screen === item.id}
-                aria-current={screen === item.id ? 'page' : undefined}
-                onClick={(event) => {
-                  event.preventDefault();
-                  onNavigate(item.id);
-                }}
-              >
-                <Icon name={item.icon} size={16} />
-                {item.label}
-              </a>
-            ))}
-            {nav.slice(NAV.length).map((item) => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                className="nav-link text-gold"
-                data-active={screen === item.id}
-                aria-current={screen === item.id ? 'page' : undefined}
-                onClick={(event) => {
-                  event.preventDefault();
-                  onNavigate(item.id);
-                }}
-              >
-                <Icon name={item.icon} size={16} />
-                {item.label}
-              </a>
-            ))}
-          </nav>
+          {isDesktop ? (
+            <nav className="hidden items-center gap-0.5 lg:flex" aria-label="เมนูหลัก">
+              {NAV.map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  className="nav-link"
+                  data-active={screen === item.id}
+                  aria-current={screen === item.id ? 'page' : undefined}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    onNavigate(item.id);
+                  }}
+                >
+                  <Icon name={item.icon} size={16} />
+                  {item.label}
+                </a>
+              ))}
+              {nav.slice(NAV.length).map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  className="nav-link text-gold"
+                  data-active={screen === item.id}
+                  aria-current={screen === item.id ? 'page' : undefined}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    onNavigate(item.id);
+                  }}
+                >
+                  <Icon name={item.icon} size={16} />
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+          ) : null}
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             <CurrencyChip kind="stone" amount={profile.currencies.spiritStones} />
@@ -148,24 +167,26 @@ export function Shell({
         </span>
       </footer>
 
-      <nav className="bottom-nav lg:hidden" aria-label="เมนูหลักบนมือถือ">
-        {nav.map((item) => (
-          <a
-            key={item.id}
-            href={`#${item.id}`}
-            data-active={screen === item.id}
-            aria-current={screen === item.id ? 'page' : undefined}
-            onClick={(event) => {
-              event.preventDefault();
-              onNavigate(item.id);
-            }}
-            className={cn(screen === item.id && 'bg-white/[0.03]')}
-          >
-            <Icon name={item.icon} size={21} />
-            <span>{item.label}</span>
-          </a>
-        ))}
-      </nav>
+      {isDesktop ? null : (
+        <nav className="bottom-nav" aria-label="เมนูหลักบนมือถือ">
+          {nav.map((item) => (
+            <a
+              key={item.id}
+              href={`#${item.id}`}
+              data-active={screen === item.id}
+              aria-current={screen === item.id ? 'page' : undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                onNavigate(item.id);
+              }}
+              className={cn(screen === item.id && 'bg-white/[0.03]')}
+            >
+              <Icon name={item.icon} size={21} />
+              <span>{item.label}</span>
+            </a>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }
