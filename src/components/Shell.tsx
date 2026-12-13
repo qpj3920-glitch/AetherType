@@ -12,6 +12,7 @@ const NAV: Array<{ id: ScreenId; label: string; icon: IconName }> = [
   { id: 'lobby', label: 'หอคอย', icon: 'home' },
   { id: 'profile', label: 'โปรไฟล์', icon: 'user' },
   { id: 'shop', label: 'ตลาด', icon: 'shop' },
+  { id: 'gacha', label: 'กาชา', icon: 'star' },
   { id: 'quests', label: 'ภารกิจ', icon: 'quest' },
   { id: 'leaderboard', label: 'อันดับ', icon: 'trophy' },
 ];

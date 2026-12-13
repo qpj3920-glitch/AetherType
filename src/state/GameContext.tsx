@@ -30,6 +30,7 @@ import {
   VFX_IDS,
 } from '../lib/save';
 import { SHOP_ITEM_MAP } from '../lib/shop';
+import { GACHA_SINGLE_COST, GACHA_TEN_COST, rollGacha, type GachaDraw } from '../lib/gacha';
 import type {
   BattleResult,
   ClassType,
@@ -79,6 +80,7 @@ type Action =
   | { type: 'BUY'; itemId: string }
   | { type: 'APPLY_BATTLE'; result: BattleResult }
   | { type: 'CLAIM_QUEST'; questId: string }
+  | { type: 'GACHA'; itemIds: string[]; refunds: number; cost: number }
   | { type: 'IMPORT'; profile: PlayerProfile }
   | { type: 'RESET' }
   | { type: 'DISMISS_REPORT' }
@@ -295,6 +297,26 @@ function reducer(state: GameState, action: Action): GameState {
         },
       };
     }
+    case 'GACHA': {
+      if (!state.profile) return state;
+      const profile = withFreshDaily(state.profile);
+      if (profile.currencies.spiritStones < action.cost) return state;
+      const owned = [...profile.owned];
+      for (const id of action.itemIds) {
+        if (!owned.includes(id)) owned.push(id);
+      }
+      return {
+        ...state,
+        profile: {
+          ...profile,
+          owned,
+          currencies: {
+            ...profile.currencies,
+            spiritStones: profile.currencies.spiritStones - action.cost + action.refunds,
+          },
+        },
+      };
+    }
     case 'APPLY_BATTLE':
       return applyBattle(state, action.result);
     case 'CLAIM_QUEST': {
@@ -349,6 +371,7 @@ interface GameApi {
   setClass: (classType: ClassType) => void;
   equip: (slot: EquipSlot, value: string) => ActionResult;
   buy: (itemId: string) => ActionResult;
+  pullGacha: (count: 1 | 10) => ActionResult & { draws?: GachaDraw[] };
   applyBattle: (result: BattleResult) => void;
   claimQuest: (questId: string) => ActionResult;
   importProfile: (profile: PlayerProfile) => void;
@@ -518,6 +541,26 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [state.profile],
   );
 
+  const pullGacha = useCallback(
+    (count: 1 | 10): ActionResult & { draws?: GachaDraw[] } => {
+      const profile = state.profile;
+      if (!profile) return { ok: false, error: 'ยังไม่มีตัวละคร' };
+      const cost = count === 10 ? GACHA_TEN_COST : GACHA_SINGLE_COST;
+      if (profile.currencies.spiritStones < cost) {
+        return { ok: false, error: 'หินวิญญาณไม่เพียงพอ' };
+      }
+      const draws = rollGacha(count, profile.owned);
+      dispatch({
+        type: 'GACHA',
+        itemIds: draws.map((draw) => draw.item.id),
+        refunds: draws.reduce((sum, draw) => sum + draw.refund, 0),
+        cost,
+      });
+      return { ok: true, draws };
+    },
+    [state.profile],
+  );
+
   const applyBattle = useCallback((result: BattleResult) => {
     dispatch({ type: 'APPLY_BATTLE', result });
   }, []);
@@ -562,6 +605,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setClass,
         equip,
         buy,
+        pullGacha,
         applyBattle,
         claimQuest,
         importProfile,

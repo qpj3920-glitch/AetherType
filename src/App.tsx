@@ -10,6 +10,7 @@ import { Leaderboard } from './screens/Leaderboard';
 import { Profile } from './screens/Profile';
 import { Quests } from './screens/Quests';
 import { Shop } from './screens/Shop';
+import { Gacha } from './screens/Gacha';
 import type { ScreenId } from './types';
 
 export default function App() {
@@ -51,6 +52,7 @@ export default function App() {
         ) : null}
         {screen === 'profile' ? <Profile onNavigate={setScreen} /> : null}
         {screen === 'shop' ? <Shop onNavigate={setScreen} /> : null}
+        {screen === 'gacha' ? <Gacha onNavigate={setScreen} /> : null}
         {screen === 'quests' ? <Quests onNavigate={setScreen} /> : null}
         {screen === 'leaderboard' ? <Leaderboard onNavigate={setScreen} /> : null}
         {screen === 'admin' ? <Admin onNavigate={setScreen} /> : null}

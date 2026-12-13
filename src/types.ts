@@ -63,7 +63,7 @@ export interface BattleResult {
 export type VfxSkinId = EquippedSkins['vfxSkinId'];
 export type SfxSkinId = EquippedSkins['sfxSkinId'];
 
-export type ScreenId = 'lobby' | 'profile' | 'shop' | 'quests' | 'leaderboard' | 'admin';
+export type ScreenId = 'lobby' | 'profile' | 'shop' | 'gacha' | 'quests' | 'leaderboard' | 'admin';
 
 export interface BattleArenaProps {
   language: LanguageMode;
