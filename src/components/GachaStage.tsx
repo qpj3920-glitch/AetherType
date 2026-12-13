@@ -28,6 +28,15 @@ const OPENING: Record<Rarity, OpeningStyle> = {
   LEGENDARY: { style: 'void', label: 'ฟ้าแตก', charge: 1750, strike: 640, particles: 44, rings: 5, kicker: 'ท้องฟ้าแตกเป็นเสี่ยง' },
 };
 
+// A full-screen scene behind every opening, so each rarity plays like its own clip.
+const SCENE: Record<OpeningStyle['style'], string> = {
+  ink: 'banner-library',
+  jade: 'banner-jade-palace',
+  storm: 'banner-snow-peak',
+  flame: 'banner-phoenix-temple',
+  void: 'banner-star-sea',
+};
+
 export function GachaStage({
   draws,
   avatarId = '',
@@ -134,6 +143,13 @@ export function GachaStage({
       <span className="gacha-wash" aria-hidden="true" />
       <span className="gacha-veil" aria-hidden="true" />
 
+      {phase !== 'idle' ? (
+        <div className="gacha-scene" aria-hidden="true">
+          <img src={`/art/banners/${SCENE[opening.style]}.jpg`} alt="" />
+          <span className="gacha-scene__grade" />
+        </div>
+      ) : null}
+
       {phase === 'idle' ? (
         <div className="gacha-idle">
           <span className="gacha-orb" aria-hidden="true" />
@@ -180,6 +196,12 @@ export function GachaStage({
         </div>
       ) : null}
 
+      {phase === 'strike' ? (
+        <div className="gacha-word" aria-hidden="true">
+          <span>{meta.labelTH}</span>
+        </div>
+      ) : null}
+
       {phase === 'reveal' && draws ? (
         <div className="gacha-reveal">
           <p className="gacha-reveal__title" style={{ color: meta.text }}>
@@ -191,7 +213,7 @@ export function GachaStage({
               return (
                 <article
                   key={`${draw.item.id}-${index}`}
-                  className="gacha-card"
+                  className={`gacha-card ${draws.length === 1 ? 'gacha-card--hero' : ''}`}
                   data-rarity={draw.item.rarity}
                   style={{ borderColor: itemMeta.ring, boxShadow: `0 18px 46px -22px ${itemMeta.glow}` }}
                 >

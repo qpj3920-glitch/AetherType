@@ -66,14 +66,30 @@ export function ShopItemPreview({
       );
     case 'VFX':
       return item.art ? (
-        <div className="relative h-full w-full overflow-hidden">
-          <img src={item.art} alt="" className="h-full w-full object-cover" loading="eager" decoding="async" />
-          <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,transparent_42%,rgba(0,0,0,0.6))]" />
-          <span className="absolute bottom-1.5 left-2 rounded bg-black/65 px-1.5 py-0.5 text-[0.65rem] tracking-[0.16em] text-white/90">VFX</span>
+        <div className="sigil-preview" data-rarity={item.rarity}>
+          <img src={item.art} alt="" className="sigil-art" loading="eager" decoding="async" />
+          <span className="sigil-tag">VFX</span>
         </div>
       ) : (
         <div className="vfx-swatch h-full w-full" data-vfx={item.id}>
-          <span className="absolute bottom-1.5 left-2 rounded bg-black/65 px-1.5 py-0.5 text-[0.65rem] tracking-[0.16em] text-white/90">VFX</span>
+          <span className="absolute bottom-1.5 left-2 rounded bg-black/85 px-1.5 py-0.5 text-[0.65rem] tracking-[0.16em] text-white">VFX</span>
+        </div>
+      );
+    case 'SFX':
+      return item.art ? (
+        <div className="sigil-preview" data-rarity={item.rarity}>
+          <img src={item.art} alt="" className="sigil-art" loading="eager" decoding="async" />
+          <span className="sigil-tag">SFX</span>
+        </div>
+      ) : (
+        <div className="grid h-full w-full place-items-center bg-[radial-gradient(circle_at_50%_50%,#241d10,#08080f_75%)]">
+          <span className="sfx-bars" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+          </span>
         </div>
       );
     default:

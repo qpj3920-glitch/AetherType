@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../components/Button';
 import { CurrencyChip, EmptyState, SectionHeader, Segmented } from '../components/primitives';
 import { Icon } from '../components/Icon';
@@ -8,7 +8,8 @@ import { cn } from '../lib/cn';
 import { equippedValueFor, SLOT_FOR_CATEGORY } from '../lib/equipped';
 import { formatNumber } from '../lib/format';
 import { MARKET_HERO, RARITY_META, RARITY_ORDER } from '../lib/market';
-import { PURCHASABLE_ITEMS, SHOP_CATEGORIES, SHOP_ITEMS } from '../lib/shop';
+import { marketOffers, marketWindow, nextMarketRefresh, soldCount } from '../lib/marketRotation';
+import { SHOP_CATEGORIES, SHOP_ITEMS } from '../lib/shop';
 import { isMarketMuted, playPurchase, playRarityCast, playRaritySlash, playRarityTap, setMarketMuted } from '../lib/uiSound';
 import { useGame } from '../state/GameContext';
 import type { ScreenId, ShopCategory, ShopItem } from '../types';
@@ -38,10 +39,27 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
   const [activeId, setActiveId] = useState<string | null>(null);
   const [muted, setMuted] = useState(isMarketMuted);
 
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const rotationWindow = marketWindow(now);
+  const offers = useMemo(() => marketOffers(rotationWindow), [rotationWindow]);
+  const offerStock = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const offer of offers) map.set(offer.item.id, offer.stock);
+    return map;
+  }, [offers]);
+
   const needle = query.trim().toLowerCase();
 
   const items = useMemo(() => {
-    const list = PURCHASABLE_ITEMS.filter((item) => category === 'ALL' || item.category === category)
+    const list = offers
+      .map((offer) => offer.item)
+      .filter((item) => category === 'ALL' || item.category === category)
       .filter((item) => rarity === 'ALL' || item.rarity === rarity)
       .filter(
         (item) =>
@@ -53,11 +71,12 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
     return [...list].sort(
       (a, b) => RARITY_META[a.rarity].order - RARITY_META[b.rarity].order || a.price - b.price,
     );
-  }, [category, rarity, needle]);
+  }, [offers, category, rarity, needle]);
 
   const counts = useMemo(() => {
     const base: Record<RarityFilter, number> = { ALL: 0, COMMON: 0, RARE: 0, EPIC: 0, MYTHIC: 0, LEGENDARY: 0 };
-    for (const item of PURCHASABLE_ITEMS) {
+    for (const offer of offers) {
+      const item = offer.item;
       if (category !== 'ALL' && item.category !== category) continue;
       if (
         needle &&
@@ -70,14 +89,15 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
       base[item.rarity] += 1;
     }
     return base;
-  }, [category, needle]);
+  }, [offers, category, needle]);
 
   const spotlight = useMemo(
     () =>
-      [...PURCHASABLE_ITEMS]
+      [...offers]
+        .map((offer) => offer.item)
         .sort((a, b) => RARITY_META[b.rarity].order - RARITY_META[a.rarity].order || b.price - a.price)
         .slice(0, 3),
-    [],
+    [offers],
   );
 
   if (!profile) return null;
@@ -88,8 +108,26 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
   const isOwned = (item: ShopItem) => item.price === 0 || ownedSet.has(item.id);
   const isEquipped = (item: ShopItem) => equippedValueFor(profile, item.category) === item.id;
 
+  const stockLeft = (item: ShopItem): number | null => {
+    const stock = offerStock.get(item.id);
+    if (stock === undefined) return null;
+    return Math.max(0, stock - soldCount(profile.marketSold, rotationWindow, item.id));
+  };
+
+  const remainingMs = nextMarketRefresh(now) - now;
+  const remainingHours = Math.floor(remainingMs / 3_600_000);
+  const remainingMinutes = Math.max(0, Math.floor((remainingMs % 3_600_000) / 60_000));
+  const refreshLabel =
+    remainingHours > 0 ? `${remainingHours} ชม. ${remainingMinutes} น.` : `${Math.max(1, remainingMinutes)} น.`;
+  const activeLeft = active ? stockLeft(active) : null;
+  const activeSoldOut = activeLeft !== null && activeLeft <= 0;
+
   const handleBuy = (item: ShopItem) => {
-    const result = buy(item.id);
+    if ((stockLeft(item) ?? 1) <= 0) {
+      toast.push({ tone: 'error', title: 'ซื้อไม่สำเร็จ', description: 'ตลาดรอบนี้ขายของชิ้นนี้หมดแล้ว' });
+      return;
+    }
+    const result = buy(item.id, offerStock.get(item.id));
     if (result.ok) {
       playPurchase(item.rarity);
       toast.push({
@@ -139,11 +177,15 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
         <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(100deg,rgba(8,8,15,0.94),rgba(8,8,15,0.55)_52%,rgba(8,8,15,0.2)),radial-gradient(circle_at_85%_15%,rgba(240,192,74,0.22),transparent_46%)]" />
         <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-7">
           <div className="min-w-0">
-            <p className="eyebrow">ตลาดวิญญาณ · ของสะสมห้าระดับ</p>
+            <p className="eyebrow">ตลาดวิญญาณ · ของหมุนเวียนทุกรอบ</p>
             <h1 className="display-2 mt-2 text-text">ยิ่งหายาก ยิ่งเจิดจ้า</h1>
             <p className="lede mt-2 max-w-[54ch]">
-              ตัวละคร กรอบ ฉากหลัง ฉายา เอฟเฟกต์ และชุดเสียงครบทุกอารมณ์
-              ของระดับสูงมีเอฟเฟกต์และเสียงเฉพาะตัว ราคาสูงตามระดับความหายาก
+              ทุกรอบตลาดจะสุ่มของและจำนวนสต็อกขึ้นใหม่ ตัวละคร กรอบ ฉากหลัง ฉายา เอฟเฟกต์ และชุดเสียง
+              ราคาสูงตามระดับความหายาก ของยิ่งหายาก จำนวนยิ่งน้อย
+            </p>
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line bg-void/60 px-2.5 py-1 text-[0.68rem] text-muted">
+              <Icon name="clock" size={12} />
+              ตลาดเปลี่ยนของในอีก {refreshLabel} · รอบนี้ {offers.length} ชิ้น
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -318,6 +360,8 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
               const meta = RARITY_META[item.rarity];
               const owned = isOwned(item);
               const equipped = isEquipped(item);
+              const left = stockLeft(item);
+              const soldOut = left !== null && left <= 0;
               return (
                 <article
                   key={item.id}
@@ -350,17 +394,24 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
                       <p className="mt-0.5 line-clamp-2 text-[0.62rem] leading-snug text-faint">{item.descTH}</p>
                     </div>
                     <div className="mt-auto flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 text-[0.72rem]" style={{ color: meta.text }}>
-                        <Icon name={item.currency === 'JADE' ? 'jade' : 'stone'} size={12} />
-                        {priceLabel(item)}
+                      <span className="inline-flex flex-col gap-0.5">
+                        <span className="inline-flex items-center gap-1 text-[0.72rem]" style={{ color: meta.text }}>
+                          <Icon name={item.currency === 'JADE' ? 'jade' : 'stone'} size={12} />
+                          {priceLabel(item)}
+                        </span>
+                        {left !== null ? (
+                          <span className={cn('text-[0.6rem]', soldOut ? 'text-danger' : 'text-faint')}>
+                            {soldOut ? 'หมดแล้ว' : `เหลือ ${left}`}
+                          </span>
+                        ) : null}
                       </span>
                       {owned ? (
                         <Button size="sm" variant={equipped ? 'ghost' : 'secondary'} disabled={equipped} onClick={() => handleEquip(item)}>
                           {equipped ? 'ใช้อยู่' : 'สวมใส่'}
                         </Button>
                       ) : (
-                        <Button size="sm" onClick={() => handleBuy(item)}>
-                          ซื้อ
+                        <Button size="sm" disabled={soldOut} onClick={() => handleBuy(item)}>
+                          {soldOut ? 'หมดแล้ว' : 'ซื้อ'}
                         </Button>
                       )}
                     </div>
@@ -428,11 +479,18 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
                     {isEquipped(active) ? 'กำลังใช้อยู่' : 'สวมใส่ทันที'}
                   </Button>
                 ) : (
-                  <Button size="sm" onClick={() => handleBuy(active)}>
-                    ซื้อในราคา {priceLabel(active)} {active.currency === 'JADE' ? 'หยก' : 'หิน'}
+                  <Button size="sm" disabled={activeSoldOut} onClick={() => handleBuy(active)}>
+                    {activeSoldOut
+                      ? 'หมดแล้วในรอบนี้'
+                      : `ซื้อในราคา ${priceLabel(active)} ${active.currency === 'JADE' ? 'หยก' : 'หิน'}`}
                   </Button>
                 )}
               </div>
+              {activeLeft !== null ? (
+                <p className="text-[0.66rem] text-faint">
+                  {activeSoldOut ? 'ตลาดรอบนี้ขายของชิ้นนี้หมดแล้ว' : `เหลืออีก ${activeLeft} ชิ้นในรอบนี้`}
+                </p>
+              ) : null}
               <p className="text-[0.66rem] text-faint">ระดับ {RARITY_META[active.rarity].labelTH} · {RARITY_META[active.rarity].priceHint}</p>
             </div>
           </div>

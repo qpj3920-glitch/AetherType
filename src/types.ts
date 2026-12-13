@@ -120,6 +120,7 @@ export interface PlayerProfile {
     imperialJade: number;
   };
   owned: string[];
+  marketSold: Record<string, number>;
   equipped: EquippedSkins;
   stats: Record<LanguageMode, LeagueStats>;
   daily: DailyQuestProgress;

@@ -97,3 +97,248 @@
   box-shadow: 0 0 18px -4px rgba(233, 201, 127, 0.6);
   animation: frame-breathe 5s ease-in-out infinite;
 }
+
+/* Living art: high-rarity frames, banners and effect sigils move like animated GIFs. */
+.sigil-preview {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #1b2a24 0%, #0a0a12 72%);
+}
+
+.sigil-art {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.55));
+  animation: sigil-float 7s ease-in-out infinite;
+}
+
+.sigil-tag {
+  position: absolute;
+  bottom: 0.375rem;
+  left: 0.5rem;
+  border-radius: 0.25rem;
+  background: rgba(0, 0, 0, 0.85);
+  padding: 0.125rem 0.375rem;
+  font-size: 0.65rem;
+  letter-spacing: 0.16em;
+  color: #fff;
+}
+
+.sigil-preview[data-rarity='EPIC'] .sigil-art,
+.sigil-preview[data-rarity='MYTHIC'] .sigil-art,
+.sigil-preview[data-rarity='LEGENDARY'] .sigil-art {
+  animation:
+    sigil-float 5.6s ease-in-out infinite,
+    sigil-glow 3.6s ease-in-out infinite;
+}
+
+.avatar-aura {
+  position: absolute;
+  inset: -20%;
+  z-index: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0.55;
+  filter: blur(7px);
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    #6ee7b7 60deg,
+    transparent 140deg,
+    #f3d38a 220deg,
+    transparent 300deg
+  );
+  animation: aura-spin 9s linear infinite;
+}
+
+.avatar-frame[data-rarity='MYTHIC'] .avatar-aura {
+  opacity: 0.65;
+  animation-duration: 7s;
+}
+
+.avatar-frame[data-rarity='LEGENDARY'] .avatar-aura {
+  opacity: 0.8;
+  animation-duration: 5.5s;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    #ffd98a 55deg,
+    transparent 130deg,
+    #ff8a5c 210deg,
+    transparent 290deg,
+    #fff3c4 340deg
+  );
+}
+
+.avatar-frame[data-living='true'] .avatar-frame-img {
+  animation: frame-breathe 4.6s ease-in-out infinite;
+}
+
+.banner-img {
+  animation: banner-drift 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.banner-sheen {
+  position: absolute;
+  inset: -30% -60%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 40%, rgba(255, 240, 190, 0.22) 50%, transparent 60%);
+  mix-blend-mode: screen;
+  animation: banner-sheen 7.5s ease-in-out infinite;
+}
+
+.banner-embers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.banner-ember {
+  position: absolute;
+  bottom: -8px;
+  width: 3px;
+  height: 3px;
+  border-radius: 9999px;
+  background: #ffd98a;
+  box-shadow: 0 0 6px #ffb347;
+  opacity: 0;
+  animation-name: ember-rise;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-out;
+}
+
+@keyframes sigil-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.02); }
+}
+
+@keyframes sigil-glow {
+  0%, 100% { filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.55)); }
+  50% { filter: drop-shadow(0 0 16px rgba(255, 214, 130, 0.65)); }
+}
+
+@keyframes aura-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes frame-breathe {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+
+@keyframes banner-drift {
+  from { transform: scale(1.04) translate3d(0, 0, 0); }
+  to { transform: scale(1.12) translate3d(-1.5%, -1%, 0); }
+}
+
+@keyframes banner-sheen {
+  0% { transform: translateX(-35%); opacity: 0; }
+  25% { opacity: 1; }
+  60% { transform: translateX(35%); opacity: 0.6; }
+  100% { transform: translateX(45%); opacity: 0; }
+}
+
+@keyframes ember-rise {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  15% { opacity: 0.9; }
+  80% { opacity: 0.5; }
+  100% { transform: translateY(-170px) scale(1); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sigil-art,
+  .avatar-aura,
+  .avatar-frame-img,
+  .banner-img,
+  .banner-sheen,
+  .banner-ember {
+    animation: none !important;
+  }
+}
+
+/* Gacha opening clip: a full-screen scene per rarity, a slam word and a hero card. */
+.gacha-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gacha-scene img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.6;
+  filter: saturate(1.15) contrast(1.05) brightness(0.75);
+  animation: gacha-scene-zoom 9s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.gacha-stage[data-rarity='LEGENDARY'] .gacha-scene img,
+.gacha-stage[data-rarity='MYTHIC'] .gacha-scene img {
+  opacity: 0.78;
+  animation-duration: 6.4s;
+}
+
+.gacha-scene__grade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 58%, rgba(5, 6, 12, 0) 24%, rgba(4, 5, 10, 0.82) 70%),
+    linear-gradient(180deg, rgba(4, 5, 10, 0.6), rgba(4, 5, 10, 0.12) 42%, rgba(4, 5, 10, 0.88));
+}
+
+.gacha-word {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.gacha-word span {
+  font-size: clamp(1.8rem, 9vw, 4rem);
+  letter-spacing: 0.16em;
+  color: #fff;
+  text-shadow: 0 0 28px var(--gacha-glow), 0 0 70px var(--gacha-glow);
+  animation: gacha-word 780ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.gacha-card--hero {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 26px 60px -18px var(--gacha-glow);
+  animation: gacha-hero 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes gacha-scene-zoom {
+  from { transform: scale(1.28) rotate(-0.6deg); }
+  to { transform: scale(1.02); }
+}
+
+@keyframes gacha-word {
+  0% { opacity: 0; transform: scale(2.4) translateY(6px); filter: blur(14px); }
+  60% { opacity: 1; filter: blur(0); }
+  100% { opacity: 0.92; transform: scale(1); }
+}
+
+@keyframes gacha-hero {
+  0% { opacity: 0; transform: translateY(16px) scale(0.86); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gacha-scene img,
+  .gacha-word span,
+  .gacha-card--hero {
+    animation: none !important;
+  }
+}

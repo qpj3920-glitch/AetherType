@@ -262,14 +262,14 @@ export const MARKET_ITEMS: ShopItem[] = [
   ...build(avatarRows, 'AVATAR', (id) => ({ art: `/art/market/avatars/${id}.jpg` })),
   ...build(titleRows, 'TITLE', (id) => ({ plateArt: `/art/market/titles/${id}.png` })),
   ...build(bannerRows, 'BANNER', (id) => ({ art: `/art/banners/${id}.jpg` })),
-  ...build(vfxRows, 'VFX', () => ({})),
-  ...build(sfxRows, 'SFX', () => ({})),
+  ...build(vfxRows, 'VFX', (id) => ({ art: `/art/market/vfx/${id}.png` })),
+  ...build(sfxRows, 'SFX', (id) => ({ art: `/art/market/sfx/${id}.png` })),
   ...build(frame2Rows, 'FRAME', (id) => ({ art: `/art/frames/${id}.png` })),
   ...build(avatar2Rows, 'AVATAR', (id) => ({ art: `/art/market/avatars/${id}.jpg` })),
   ...build(title2Rows, 'TITLE', (id) => ({ plateArt: `/art/market/titles/${id}.png` })),
   ...build(banner2Rows, 'BANNER', (id) => ({ art: `/art/banners/${id}.jpg` })),
   ...build(vfx2Rows, 'VFX', (id) => ({ art: `/art/market/vfx/${id}.jpg` })),
-  ...build(sfx2Rows, 'SFX', () => ({})),
+  ...build(sfx2Rows, 'SFX', (id) => ({ art: `/art/market/sfx/${id}.png` })),
 ];
 
 export const MARKET_HERO = '/art/market/hero.jpg';

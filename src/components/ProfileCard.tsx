@@ -33,6 +33,12 @@ export function ProfileCard({
   const titleMeta = titleItem ? RARITY_META[titleItem.rarity] : null;
   const { level, into, need } = levelInfo(profile.exp);
   const avatarSize = size === 'lg' ? 104 : 84;
+  const equippedNames = [
+    SHOP_ITEM_MAP[profile.equipped.avatarId]?.nameTH,
+    frameItem?.nameTH,
+    bannerItem?.nameTH,
+    titleItem?.nameTH,
+  ].filter((name): name is string => Boolean(name));
 
   return (
     <article className={cn('profile-card', className)}>
@@ -47,9 +53,9 @@ export function ProfileCard({
             aria-label={`ฟังเสียงเอฟเฟกต์ ${vfxItem.nameTH}`}
             className="absolute bottom-2 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-2 py-0.5 text-[0.7rem] text-white/85 backdrop-blur transition hover:border-white/30 hover:text-white"
           >
-            <span className="relative h-4 w-4 overflow-hidden rounded-full border border-white/20">
+            <span className="relative h-4 w-4 overflow-hidden rounded-full border border-white/20 bg-black/70">
               {vfxItem.art ? (
-                <img src={vfxItem.art} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />
+                <img src={vfxItem.art} alt="" className="h-full w-full object-contain p-px" loading="lazy" decoding="async" />
               ) : (
                 <span className="vfx-swatch block h-full w-full" data-vfx={vfxItem.id} />
               )}
@@ -125,6 +131,7 @@ export function ProfileCard({
             ชนะ <b className="num font-medium text-text">{formatNumber(stats.wins)}</b> รอบ
           </span>
         </div>
+        <p className="mt-2 truncate text-[0.62rem] text-faint">ชุดที่ใช้ · {equippedNames.join(' · ')}</p>
       </div>
     </article>
   );

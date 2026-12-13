@@ -18,7 +18,10 @@ export function Avatar({
   decorative?: boolean;
 }) {
   const avatar = avatarFor(avatarId);
-  const frameGlow = SHOP_ITEM_MAP[frameId] ? RARITY_META[SHOP_ITEM_MAP[frameId].rarity].glow : null;
+  const frameItem = SHOP_ITEM_MAP[frameId];
+  const frameGlow = frameItem ? RARITY_META[frameItem.rarity].glow : null;
+  const frameRarity = frameItem?.rarity ?? 'COMMON';
+  const living = frameRarity === 'EPIC' || frameRarity === 'MYTHIC' || frameRarity === 'LEGENDARY';
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -31,9 +34,12 @@ export function Avatar({
     <span
       className={cn('avatar-frame', className)}
       data-frame={frameId}
+      data-rarity={frameRarity}
+      data-living={living ? 'true' : undefined}
       data-size={size < 44 ? 'xs' : size < 64 ? 'sm' : 'md'}
       style={{ width: size, height: size }}
     >
+      {living ? <span className="avatar-aura" aria-hidden="true" /> : null}
       <span className="avatar-inner">
         {!loaded && !failed ? <span className="avatar-skeleton" aria-hidden="true" /> : null}
         {failed ? (

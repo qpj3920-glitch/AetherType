@@ -53,11 +53,11 @@ export function Gacha({ onNavigate }: { onNavigate: (screen: ScreenId) => void }
         <GachaStage draws={draws} avatarId={profile.equipped.avatarId} onSettled={() => setBusy(false)} />
       </div>
 
-      <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        <Button variant="secondary" className="w-full" disabled={busy} onClick={() => pull(1)}>
+      <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+        <Button variant="secondary" className="w-full whitespace-normal leading-tight" disabled={busy} onClick={() => pull(1)}>
           สุ่ม 1 ครั้ง · {formatNumber(GACHA_SINGLE_COST)} หิน
         </Button>
-        <Button variant="primary" className="w-full" disabled={busy} onClick={() => pull(10)}>
+        <Button variant="primary" className="w-full whitespace-normal leading-tight" disabled={busy} onClick={() => pull(10)}>
           สุ่ม 10 ครั้ง · {formatNumber(GACHA_TEN_COST)} หิน
         </Button>
       </div>

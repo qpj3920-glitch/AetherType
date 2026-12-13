@@ -1582,6 +1582,14 @@
   text-transform: uppercase;
   text-shadow: 0 0 18px var(--gacha-glow);
 }
+@media (max-width: 639px) {
+  .gacha-stage {
+    min-height: 400px;
+  }
+  .gacha-grid:not(.gacha-grid--many) {
+    grid-template-columns: minmax(0, 196px);
+  }
+}
 .gacha-grid {
   display: grid;
   grid-template-columns: minmax(0, 220px);

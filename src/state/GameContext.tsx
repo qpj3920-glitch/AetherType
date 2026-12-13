@@ -18,6 +18,7 @@ import {
   QUEST_DEFINITIONS,
 } from '../lib/quests';
 import { getRank, type RankInfo } from '../lib/rank';
+import { marketStockKey, marketWindow, pruneMarketSold, soldCount } from '../lib/marketRotation';
 import {
   clearProfile,
   getSaveOwner,
@@ -79,7 +80,7 @@ type Action =
   | { type: 'SET_LEAGUE'; league: LanguageMode }
   | { type: 'SET_CLASS'; classType: ClassType }
   | { type: 'EQUIP'; slot: EquipSlot; value: string }
-  | { type: 'BUY'; itemId: string }
+  | { type: 'BUY'; itemId: string; window: number; stock: number }
   | { type: 'APPLY_BATTLE'; result: BattleResult }
   | { type: 'CLAIM_QUEST'; questId: string }
   | { type: 'GACHA'; itemIds: string[]; refunds: number; cost: number }
@@ -287,11 +288,17 @@ function reducer(state: GameState, action: Action): GameState {
       const balance =
         item.currency === 'JADE' ? profile.currencies.imperialJade : profile.currencies.spiritStones;
       if (balance < item.price) return state;
+      const sold = soldCount(profile.marketSold, action.window, item.id);
+      if (sold >= action.stock) return state;
       return {
         ...state,
         profile: {
           ...profile,
           owned: [...profile.owned, item.id],
+          marketSold: {
+            ...pruneMarketSold(profile.marketSold, action.window),
+            [marketStockKey(action.window, item.id)]: sold + 1,
+          },
           currencies:
             item.currency === 'JADE'
               ? { ...profile.currencies, imperialJade: profile.currencies.imperialJade - item.price }
@@ -372,7 +379,7 @@ interface GameApi {
   setLeague: (league: LanguageMode) => void;
   setClass: (classType: ClassType) => void;
   equip: (slot: EquipSlot, value: string) => ActionResult;
-  buy: (itemId: string) => ActionResult;
+  buy: (itemId: string, stock?: number) => ActionResult;
   pullGacha: (count: 1 | 10) => ActionResult & { draws?: GachaDraw[] };
   applyBattle: (result: BattleResult) => void;
   claimQuest: (questId: string) => ActionResult;
@@ -402,9 +409,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [guestImport, setGuestImport] = useState<GuestImportOffer | null>(null);
   const guestImportRef = useRef<GuestImportOffer | null>(null);
   guestImportRef.current = guestImport;
+  const profileRef = useRef(state.profile);
+  profileRef.current = state.profile;
+  // Local changes that are not on the server yet must never be replaced by an older remote save.
+  const unsavedRef = useRef(false);
 
   useEffect(() => {
     if (!state.profile) return;
+    unsavedRef.current = true;
     const saved = persistProfile(state.profile);
     if (!saved && !state.storageError) dispatch({ type: 'STORAGE_ERROR' });
   }, [state.profile, state.storageError]);
@@ -490,6 +502,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         .putSave(profile, syncedAtRef.current)
         .then((result) => {
           if (result.updatedAt) syncedAtRef.current = result.updatedAt;
+          if (profileRef.current === profile) unsavedRef.current = false;
           // An admin changed this save since we last synced: take their version instead of overwriting it.
           const adminProfile = result.conflict ? sanitizeProfile(result.conflict) : null;
           if (adminProfile) dispatch({ type: 'HYDRATE', profile: adminProfile });
@@ -513,6 +526,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (!cloudReady || !user) return;
     const check = async () => {
       if (document.hidden) return;
+      if (unsavedRef.current) return;
       try {
         const meta = await api.saveMeta();
         const known = syncedAtRef.current;
@@ -586,13 +600,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
   );
 
   const buy = useCallback(
-    (itemId: string): ActionResult => {
+    (itemId: string, stock?: number): ActionResult => {
       const profile = state.profile;
       if (!profile) return { ok: false, error: 'ยังไม่มีตัวละคร' };
       const item = SHOP_ITEM_MAP[itemId];
       if (!item) return { ok: false, error: 'ไม่พบไอเทมนี้ในร้านค้า' };
       if (item.price <= 0) return { ok: false, error: 'ไอเทมนี้มีอยู่แล้วตั้งแต่สร้างตัวละคร' };
       if (profile.owned.includes(itemId)) return { ok: false, error: 'คุณเป็นเจ้าของไอเทมนี้แล้ว' };
+      const window = marketWindow();
+      const limit = stock ?? Number.POSITIVE_INFINITY;
+      if (soldCount(profile.marketSold, window, itemId) >= limit) {
+        return { ok: false, error: 'ตลาดรอบนี้ขายของชิ้นนี้หมดแล้ว' };
+      }
       const balance =
         item.currency === 'JADE' ? profile.currencies.imperialJade : profile.currencies.spiritStones;
       if (balance < item.price) {
@@ -601,7 +620,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           error: item.currency === 'JADE' ? 'หยกจักรพรรดิไม่เพียงพอ' : 'หินวิญญาณไม่เพียงพอ',
         };
       }
-      dispatch({ type: 'BUY', itemId });
+      dispatch({ type: 'BUY', itemId, window, stock: limit });
       return { ok: true };
     },
     [state.profile],

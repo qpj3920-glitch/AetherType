@@ -122,6 +122,7 @@ export function createProfile(ign: string, classType: ClassType, avatarId: strin
     exp: 0,
     currencies: { spiritStones: 1600, imperialJade: 12 },
     owned: [...owned],
+    marketSold: {},
     equipped: { ...DEFAULT_EQUIPPED, avatarId: KNOWN_ITEM_IDS.has(avatarId) ? avatarId : 'av-sword' },
     stats: { TH: emptyLeagueStats(), EN: emptyLeagueStats() },
     daily: freshDaily(),
@@ -238,6 +239,17 @@ function sanitizeHistory(input: unknown): BattleHistoryEntry[] {
   return entries;
 }
 
+function sanitizeMarketSold(input: unknown): Record<string, number> {
+  if (!isRecord(input)) return {};
+  const output: Record<string, number> = {};
+  for (const [key, count] of Object.entries(input).slice(0, 400)) {
+    if (!/^\d+:[\w-]{1,60}$/.test(key)) continue;
+    const sold = clampInt(count, 0, 99, 0);
+    if (sold > 0) output[key] = sold;
+  }
+  return output;
+}
+
 export function sanitizeProfile(input: unknown): PlayerProfile | null {
   if (!isRecord(input)) return null;
   const candidate = isRecord(input.profile) ? input.profile : input;
@@ -278,6 +290,7 @@ export function sanitizeProfile(input: unknown): PlayerProfile | null {
       imperialJade: clampInt(currencies.imperialJade, 0, 9999999, 0),
     },
     owned: [...owned],
+    marketSold: sanitizeMarketSold(candidate.marketSold),
     equipped,
     stats: {
       TH: sanitizeStats(statsInput.TH),
