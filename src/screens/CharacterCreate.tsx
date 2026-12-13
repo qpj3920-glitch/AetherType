@@ -21,7 +21,7 @@ function validateIgn(raw: string): string | null {
 
 export function CharacterCreate() {
   const { createCharacter } = useGame();
-  const { user, signIn } = useAuth();
+  const { user, signIn, playMode, forgetPlayMode } = useAuth();
   const [ign, setIgn] = useState('');
   const [classType, setClassType] = useState<ClassType>('SWORD');
   const [avatarId, setAvatarId] = useState('av-sword');
@@ -106,18 +106,32 @@ export function CharacterCreate() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="flex items-center gap-1.5 text-xs text-text">
-                    <Icon name="user" size={13} /> {user ? `เล่นออนไลน์: ${user.email}` : 'เล่นออนไลน์ด้วยบัญชีผู้เล่น'}
+                    <Icon name="user" size={13} />{' '}
+                    {user
+                      ? `เล่นออนไลน์: ${user.email}`
+                      : playMode === 'guest'
+                        ? 'โหมดผู้เยี่ยมชม · เซฟอยู่ในเครื่องนี้'
+                        : 'เล่นออนไลน์ด้วยบัญชีผู้เล่น'}
                   </p>
                   <p className="mt-0.5 text-[0.68rem] leading-snug text-faint">
                     {user
                       ? 'เซฟซิงก์กับฐานข้อมูลจริงอัตโนมัติ'
-                      : 'เซฟซิงก์ออนไลน์และขึ้นกระดานอันดับจริง หรือเล่นออฟไลน์ด้วยเซฟในเครื่อง'}
+                      : playMode === 'guest'
+                        ? 'ไม่ซิงก์ขึ้นเซิร์ฟเวอร์ — ล็อกอินภายหลังได้ ระบบจะถามว่าจะนำเซฟนี้เข้ามาด้วยหรือไม่'
+                        : 'เซฟซิงก์ออนไลน์และขึ้นกระดานอันดับจริง หรือเล่นออฟไลน์ด้วยเซฟในเครื่อง'}
                   </p>
                 </div>
                 {!user ? (
-                  <Button size="sm" variant="secondary" onClick={signIn}>
-                    เข้าสู่ระบบ
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    {playMode === 'guest' ? (
+                      <Button size="sm" variant="ghost" onClick={forgetPlayMode}>
+                        ย้อนกลับ
+                      </Button>
+                    ) : null}
+                    <Button size="sm" variant="secondary" onClick={signIn}>
+                      เข้าสู่ระบบ
+                    </Button>
+                  </div>
                 ) : null}
               </div>
             </div>

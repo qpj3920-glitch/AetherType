@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import BattleArena from './BattleArena';
 import { BattleReportModal } from './components/BattleReportModal';
+import { Brand } from './components/Brand';
+import { GuestImportModal } from './components/GuestImportModal';
 import { Shell } from './components/Shell';
 import { Admin } from './screens/Admin';
 import { useGame } from './state/GameContext';
+import { useAuth } from './state/AuthContext';
+import { Welcome } from './screens/Welcome';
 import { CharacterCreate } from './screens/CharacterCreate';
 import { Lobby } from './screens/Lobby';
 import { Leaderboard } from './screens/Leaderboard';
@@ -15,6 +19,7 @@ import type { ScreenId } from './types';
 
 export default function App() {
   const { profile, lastReport, applyBattle, dismissReport } = useGame();
+  const { status: authStatus, user, playMode } = useAuth();
   const [screen, setScreen] = useState<ScreenId>('lobby');
   const [inBattle, setInBattle] = useState(false);
 
@@ -25,8 +30,29 @@ export default function App() {
     }
   }, [profile]);
 
+  // The first screen is always the choice: sign in, or play as a guest whose save stays here.
+  if (authStatus === 'loading' && playMode !== 'guest') {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-deep">
+        <div className="flex flex-col items-center gap-3">
+          <Brand />
+          <span className="text-[0.72rem] uppercase tracking-[0.24em] text-faint">กำลังเชื่อมเซสชัน…</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user && playMode !== 'guest') {
+    return <Welcome />;
+  }
+
   if (!profile) {
-    return <CharacterCreate />;
+    return (
+      <>
+        <CharacterCreate />
+        <GuestImportModal />
+      </>
+    );
   }
 
   if (inBattle) {
@@ -68,6 +94,8 @@ export default function App() {
           }}
         />
       ) : null}
+
+      <GuestImportModal />
     </>
   );
 }

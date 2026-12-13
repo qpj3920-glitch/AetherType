@@ -28,7 +28,7 @@ export function AuthModal({ open }: { open: boolean }) {
     try {
       if (isRegister) {
         await registerWithPassword(email.trim(), password, name.trim());
-        toast.push({ tone: 'success', title: 'สมัครสมาชิกสำเร็จ', description: 'เซฟจะซิงก์กับบัญชีนี้อัตโนมัติ' });
+        toast.push({ tone: 'success', title: 'สมัครสมาชิกสำเร็จ', description: 'บัญชีพร้อมใช้งาน — ถ้ามีเซฟผู้เยี่ยมชม ระบบจะถามก่อนนำเข้าเสมอ' });
       } else {
         await loginWithPassword(email.trim(), password);
         toast.push({ tone: 'success', title: 'เข้าสู่ระบบแล้ว' });

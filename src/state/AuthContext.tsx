@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, ApiError, type AccountUser, type SiteConfig } from '../lib/api';
 import { AuthModal } from '../components/AuthModal';
+import { getPlayMode, setPlayMode, type PlayMode } from '../lib/save';
 
 export type AuthStatus = 'loading' | 'online' | 'offline';
 
@@ -9,6 +10,7 @@ interface AuthApi {
   user: AccountUser | null;
   config: SiteConfig;
   error: string | null;
+  playMode: PlayMode | null;
   signIn: () => void;
   signInWithGoogle: () => void;
   loginWithPassword: (email: string, password: string) => Promise<void>;
@@ -17,6 +19,8 @@ interface AuthApi {
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   clearError: () => void;
+  startGuest: () => void;
+  forgetPlayMode: () => void;
 }
 
 const DEFAULT_CONFIG: SiteConfig = { googleEnabled: false, passwordEnabled: true, announcement: '' };
@@ -50,6 +54,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<SiteConfig>(DEFAULT_CONFIG);
   const [error, setError] = useState<string | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
+  const [playMode, setPlayModeState] = useState<PlayMode | null>(() => getPlayMode());
+
+  const rememberPlayMode = useCallback((mode: PlayMode | null) => {
+    setPlayModeState(mode);
+    setPlayMode(mode);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -57,11 +67,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(me.user);
       setConfig(site);
       setStatus('online');
+      if (me.user) rememberPlayMode('account');
     } catch {
       setStatus('offline');
       setUser(null);
     }
-  }, []);
+  }, [rememberPlayMode]);
 
   useEffect(() => {
     void refresh();
@@ -86,6 +97,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const closeAuth = useCallback(() => setAuthOpen(false), []);
 
+  const startGuest = useCallback(() => {
+    setError(null);
+    setAuthOpen(false);
+    rememberPlayMode('guest');
+  }, [rememberPlayMode]);
+
+  const forgetPlayMode = useCallback(() => {
+    rememberPlayMode(null);
+  }, [rememberPlayMode]);
+
   const signInWithGoogle = useCallback(() => {
     if (!config.googleEnabled) {
       setError('ยังไม่ได้ตั้งค่า Google OAuth บนเซิร์ฟเวอร์ — ใช้อีเมลและรหัสผ่านแทนได้');
@@ -94,19 +115,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api.loginWithGoogle();
   }, [config.googleEnabled]);
 
-  const loginWithPassword = useCallback(async (email: string, password: string) => {
-    const result = await api.login(email, password);
-    setUser(result.user);
-    setStatus('online');
-    setAuthOpen(false);
-  }, []);
+  const loginWithPassword = useCallback(
+    async (email: string, password: string) => {
+      const result = await api.login(email, password);
+      setUser(result.user);
+      setStatus('online');
+      setAuthOpen(false);
+      rememberPlayMode('account');
+    },
+    [rememberPlayMode],
+  );
 
-  const registerWithPassword = useCallback(async (email: string, password: string, name: string) => {
-    const result = await api.register(email, password, name);
-    setUser(result.user);
-    setStatus('online');
-    setAuthOpen(false);
-  }, []);
+  const registerWithPassword = useCallback(
+    async (email: string, password: string, name: string) => {
+      const result = await api.register(email, password, name);
+      setUser(result.user);
+      setStatus('online');
+      setAuthOpen(false);
+      rememberPlayMode('account');
+    },
+    [rememberPlayMode],
+  );
 
   const signOut = useCallback(async () => {
     try {
@@ -114,17 +143,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setUser(null);
       setError(null);
+      rememberPlayMode(null);
     }
-  }, []);
+  }, [rememberPlayMode]);
 
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo<AuthApi>(
     () => ({
-      status, user, config, error, signIn, signInWithGoogle, loginWithPassword, registerWithPassword,
-      closeAuth, signOut, refresh, clearError,
+      status, user, config, error, playMode, signIn, signInWithGoogle, loginWithPassword, registerWithPassword,
+      closeAuth, signOut, refresh, clearError, startGuest, forgetPlayMode,
     }),
-    [status, user, config, error, signIn, signInWithGoogle, loginWithPassword, registerWithPassword, closeAuth, signOut, refresh, clearError],
+    [
+      status, user, config, error, playMode, signIn, signInWithGoogle, loginWithPassword, registerWithPassword,
+      closeAuth, signOut, refresh, clearError, startGuest, forgetPlayMode,
+    ],
   );
 
   return (

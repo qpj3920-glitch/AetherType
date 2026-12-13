@@ -380,16 +380,28 @@ interface GameApi {
   resetProgress: () => void;
   dismissReport: () => void;
   syncFromCloud: () => Promise<void>;
+  guestImport: GuestImportOffer | null;
+  resolveGuestImport: (choice: 'import' | 'account') => void;
+}
+
+// A save made while playing as a guest can be carried into the account, but only after the
+// player says so — otherwise one person's local progress would silently land in another's account.
+export interface GuestImportOffer {
+  guest: PlayerProfile;
+  remote: PlayerProfile | null;
 }
 
 const GameContext = createContext<GameApi | null>(null);
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, initialState);
-  const { status: authStatus, user, refresh: refreshAuth } = useAuth();
+  const { status: authStatus, user, playMode, refresh: refreshAuth } = useAuth();
   const [cloudReady, setCloudReady] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
   const [pushTick, setPushTick] = useState(0);
+  const [guestImport, setGuestImport] = useState<GuestImportOffer | null>(null);
+  const guestImportRef = useRef<GuestImportOffer | null>(null);
+  guestImportRef.current = guestImport;
 
   useEffect(() => {
     if (!state.profile) return;
@@ -409,6 +421,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (!user) {
       setCloudReady(false);
       syncedAtRef.current = null;
+      setGuestImport(null);
+      // Guest play: the save stays on this device and is never claimed by an account.
+      if (playMode === 'guest') return;
       // Signed out: the cached save belongs to the account that just left, so it must not
       // follow the next person who signs in on this browser.
       if (getSaveOwner()) {
@@ -426,17 +441,27 @@ export function GameProvider({ children }: { children: ReactNode }) {
         syncedAtRef.current = remote.updatedAt;
         const remoteProfile = remote.save ? sanitizeProfile(remote.save) : null;
         const owner = getSaveOwner();
-        if (remoteProfile) {
-          // The account's own cloud save always wins over whatever is cached on this device.
-          dispatch({ type: 'HYDRATE', profile: remoteProfile });
-        } else if (owner && owner !== user.id) {
-          // Cached save is another account's and this account has none yet: start fresh.
-          dispatch({ type: 'RESET' });
+        if (owner === user.id) {
+          // This browser already belongs to this account: the cloud copy always wins.
+          if (remoteProfile) {
+            dispatch({ type: 'HYDRATE', profile: remoteProfile });
+          } else if (state.profile) {
+            const pushed = await api.putSave(state.profile, null);
+            if (cancelled) return;
+            syncedAtRef.current = pushed.updatedAt;
+          }
+        } else if (owner) {
+          // Another account's save is cached here: never upload it into this account.
+          if (remoteProfile) dispatch({ type: 'HYDRATE', profile: remoteProfile });
+          else dispatch({ type: 'RESET' });
+          setSaveOwner(user.id);
         } else if (state.profile) {
-          // Guest progress (or this account's own cache): claim it as this account's first cloud save.
-          const pushed = await api.putSave(state.profile, null);
+          // An unclaimed save means guest play. Ask before moving it into the account.
           if (cancelled) return;
-          syncedAtRef.current = pushed.updatedAt;
+          setGuestImport({ guest: state.profile, remote: remoteProfile });
+          return;
+        } else if (remoteProfile) {
+          dispatch({ type: 'HYDRATE', profile: remoteProfile });
         }
         setSaveOwner(user.id);
         if (!cancelled) setCloudReady(true);
@@ -453,7 +478,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authStatus, user?.id, retryTick]);
+  }, [authStatus, user?.id, playMode, retryTick]);
 
   useEffect(() => {
     const profile = state.profile;
@@ -631,6 +656,26 @@ export function GameProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'RESET' });
   }, []);
 
+  const resolveGuestImport = useCallback(
+    (choice: 'import' | 'account') => {
+      const offer = guestImportRef.current;
+      if (!user || !offer) return;
+      setGuestImport(null);
+      setSaveOwner(user.id);
+      if (choice === 'import') {
+        // The player chose to carry guest progress into this account and overwrite its cloud save.
+        dispatch({ type: 'HYDRATE', profile: offer.guest });
+        setCloudReady(true);
+        setPushTick((tick) => tick + 1);
+      } else {
+        if (offer.remote) dispatch({ type: 'HYDRATE', profile: offer.remote });
+        else dispatch({ type: 'RESET' });
+        setCloudReady(true);
+      }
+    },
+    [user],
+  );
+
   const dismissReport = useCallback(() => {
     dispatch({ type: 'DISMISS_REPORT' });
   }, []);
@@ -665,6 +710,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         resetProgress,
         dismissReport,
         syncFromCloud,
+        guestImport,
+        resolveGuestImport,
       }}
     >
       {children}

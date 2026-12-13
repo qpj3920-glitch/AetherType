@@ -44,7 +44,7 @@ export function Shell({
   children: ReactNode;
 }) {
   const { profile, storageError } = useGame();
-  const { status: authStatus, user, signIn } = useAuth();
+  const { status: authStatus, user, signIn, playMode } = useAuth();
   const nav = user?.role === 'admin' ? [...NAV, { id: 'admin' as ScreenId, label: 'แอดมิน', icon: 'crown' as IconName }] : NAV;
   const isDesktop = useIsDesktop();
 
@@ -107,13 +107,17 @@ export function Shell({
           <div className="flex items-center gap-1.5 sm:gap-2">
             <CurrencyChip kind="stone" amount={profile.currencies.spiritStones} />
             <CurrencyChip kind="jade" amount={profile.currencies.imperialJade} />
-            {!user && authStatus === 'online' ? (
+            {!user && (authStatus === 'online' || playMode === 'guest') ? (
               <button
                 type="button"
                 onClick={signIn}
-                className="hidden min-h-9 items-center gap-1.5 rounded-full border border-jade/40 bg-jade/10 px-3 text-[0.72rem] text-jade transition hover:bg-jade/15 sm:inline-flex"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-jade/40 bg-jade/10 px-2.5 text-[0.72rem] text-jade transition hover:bg-jade/15 sm:px-3"
               >
-                <Icon name="user" size={14} /> เข้าสู่ระบบ
+                <Icon name="user" size={14} />
+                <span className="hidden sm:inline">
+                  {playMode === 'guest' ? 'ผู้เยี่ยมชม · เข้าสู่ระบบ' : 'เข้าสู่ระบบ'}
+                </span>
+                <span className="sm:hidden">{playMode === 'guest' ? 'เข้าสู่ระบบ' : 'ล็อกอิน'}</span>
               </button>
             ) : null}
             <button
@@ -153,11 +157,22 @@ export function Shell({
 
       <footer className="mx-auto hidden w-full max-w-[1180px] items-center justify-between gap-4 border-t border-line/60 px-6 py-5 text-[0.66rem] text-faint lg:flex">
         <span>
-          AetherType v1.0 · {user ? `ซิงก์กับฐานข้อมูลจริง · ${user.email}` : 'โหมดออฟไลน์ · เซฟอยู่ในเบราว์เซอร์นี้'}
+          AetherType v1.0 ·{' '}
+          {user
+            ? `ซิงก์กับฐานข้อมูลจริง · ${user.email}`
+            : playMode === 'guest'
+              ? 'โหมดผู้เยี่ยมชม · เซฟอยู่ในเบราว์เซอร์นี้เท่านั้น'
+              : 'โหมดออฟไลน์ · เซฟอยู่ในเบราว์เซอร์นี้'}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className={cn('h-1.5 w-1.5 rounded-full', user ? 'bg-jade' : 'bg-faint')} />
-          {user ? 'ซิงก์เซฟอัตโนมัติ' : authStatus === 'offline' ? 'เซิร์ฟเวอร์ออฟไลน์' : 'ยังไม่ได้เข้าสู่ระบบ'}
+          <span className={cn('h-1.5 w-1.5 rounded-full', user ? 'bg-jade' : 'bg-gold')} />
+          {user
+            ? 'ซิงก์เซฟอัตโนมัติ'
+            : authStatus === 'offline'
+              ? 'เซิร์ฟเวอร์ออฟไลน์'
+              : playMode === 'guest'
+                ? 'ผู้เยี่ยมชม · ไม่ซิงก์เซิร์ฟเวอร์'
+                : 'ยังไม่ได้เข้าสู่ระบบ'}
         </span>
       </footer>
 

@@ -34,6 +34,29 @@ export function setSaveOwner(userId: string | null): void {
     /* storage unavailable */
   }
 }
+export type PlayMode = 'guest' | 'account';
+// How this browser is being used right now: signed in, or deliberately playing as a guest
+// with a save that never leaves the device. Missing = nobody has chosen yet.
+export const PLAY_MODE_KEY = 'aethertype.mode.v1';
+
+export function getPlayMode(): PlayMode | null {
+  try {
+    const value = window.localStorage.getItem(PLAY_MODE_KEY);
+    return value === 'guest' || value === 'account' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setPlayMode(mode: PlayMode | null): void {
+  try {
+    if (mode) window.localStorage.setItem(PLAY_MODE_KEY, mode);
+    else window.localStorage.removeItem(PLAY_MODE_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export const SAVE_VERSION = 1;
 
 export const DEFAULT_EQUIPPED: EquippedSkins = {
