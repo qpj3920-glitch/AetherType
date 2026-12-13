@@ -15,6 +15,25 @@ import { QUEST_IDS } from './quests';
 import { DEFAULT_OWNED, SHOP_ITEM_MAP } from './shop';
 
 export const SAVE_KEY = 'aethertype.save.v1';
+// Which account the locally cached save belongs to. Missing = guest / pre-account data.
+export const SAVE_OWNER_KEY = 'aethertype.save.owner.v1';
+
+export function getSaveOwner(): string | null {
+  try {
+    return window.localStorage.getItem(SAVE_OWNER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setSaveOwner(userId: string | null): void {
+  try {
+    if (userId) window.localStorage.setItem(SAVE_OWNER_KEY, userId);
+    else window.localStorage.removeItem(SAVE_OWNER_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
 export const SAVE_VERSION = 1;
 
 export const DEFAULT_EQUIPPED: EquippedSkins = {
