@@ -333,6 +333,21 @@ export class SoundEngine {
         this.noiseHit({ dur: 0.05, gain: 0.026, freq: 6400, filterType: 'highpass' });
         this.tone({ freq: freq * 2.5, to: freq * 1.2, type: 'sawtooth', dur: 0.07, gain: 0.014, filter: 6200 });
         break;
+      case 'FLUTE':
+        this.tone({ freq, type: 'sine', dur: 0.26, gain: 0.03, send: 0.3 });
+        this.tone({ freq: freq * 2, type: 'sine', dur: 0.16, gain: 0.008, when: 0.006 });
+        this.noiseHit({ dur: 0.035, gain: 0.008, freq: 2600, filterType: 'bandpass', q: 1.2 });
+        break;
+      case 'ZITHER':
+        this.pluck(freq * 1.5, 0.045, 0.28, 0.3);
+        break;
+      case 'THUNDER':
+        this.noiseHit({ dur: 0.12, gain: 0.03, freq: 900, filterType: 'lowpass' });
+        this.tone({ freq: freq * 1.5, to: freq, type: 'sawtooth', dur: 0.09, gain: 0.018, filter: 4200 });
+        break;
+      case 'HORN':
+        this.tone({ freq: freq * 0.5, to: freq * 0.48, type: 'sawtooth', dur: 0.14, gain: 0.03, filter: 1200 });
+        break;
       default:
         if (this.classType === 'SWORD') {
           this.tone({ freq: freq * 2, type: 'square', dur: 0.032, gain: 0.02, filter: 3400 });
@@ -394,6 +409,19 @@ export class SoundEngine {
     } else if (this.skin === 'STORM') {
       this.noiseHit({ dur: 0.3, gain: 0.06 * intensity, freq: 5600, filterType: 'highpass' });
       this.tone({ freq: 2400, to: 260, type: 'sawtooth', dur: 0.26, gain: 0.03, filter: 7000 });
+    } else if (this.skin === 'FLUTE') {
+      this.tone({ freq: 880, to: 1174, type: 'sine', dur: 0.5, gain: 0.03 * intensity, send: 0.45 });
+      this.noiseHit({ dur: 0.14, gain: 0.014, freq: 3000, filterType: 'bandpass', q: 1.1 });
+    } else if (this.skin === 'ZITHER') {
+      const root = CLASS_ROOT[this.classType];
+      this.pluck(root * 2, 0.07, 0.8, 0.45);
+      this.pluck(root * 3, 0.05, 0.6, 0.45);
+    } else if (this.skin === 'THUNDER') {
+      this.noiseHit({ dur: 0.5, gain: 0.08 * intensity, freq: 700, filterType: 'lowpass' });
+      this.tone({ freq: 90, to: 38, type: 'sine', dur: 0.45, gain: 0.12 * intensity });
+    } else if (this.skin === 'HORN') {
+      this.tone({ freq: 116, to: 110, type: 'sawtooth', dur: 0.4, gain: 0.06 * intensity, filter: 1400 });
+      this.tone({ freq: 233, type: 'sawtooth', dur: 0.32, gain: 0.024, filter: 1800 });
     }
 
     if (options.crit) {

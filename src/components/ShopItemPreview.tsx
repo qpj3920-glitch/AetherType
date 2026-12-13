@@ -65,7 +65,13 @@ export function ShopItemPreview({
         </div>
       );
     case 'VFX':
-      return (
+      return item.art ? (
+        <div className="relative h-full w-full overflow-hidden">
+          <img src={item.art} alt="" className="h-full w-full object-cover" loading="eager" decoding="async" />
+          <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,transparent_42%,rgba(0,0,0,0.6))]" />
+          <span className="absolute bottom-1.5 left-2 text-[0.58rem] tracking-[0.16em] text-white/60">VFX</span>
+        </div>
+      ) : (
         <div className="vfx-swatch h-full w-full" data-vfx={item.id}>
           <span className="absolute bottom-1.5 left-2 text-[0.58rem] tracking-[0.16em] text-white/60">VFX</span>
         </div>

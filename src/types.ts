@@ -6,8 +6,44 @@ export interface EquippedSkins {
   frameId: string;
   bannerId: string;
   titleId: string;
-  vfxSkinId: 'DEFAULT' | 'SAKURA' | 'LIGHTNING' | 'INK' | 'FROST' | 'STARDUST' | 'PHOENIX' | 'VOID';
-  sfxSkinId: 'DEFAULT' | 'MECH_BLUE' | 'GUQIN' | 'CRYSTAL' | 'SWORD' | 'BELL' | 'DRUM' | 'STORM';
+  vfxSkinId:
+    | 'DEFAULT'
+    | 'SAKURA'
+    | 'LIGHTNING'
+    | 'INK'
+    | 'FROST'
+    | 'STARDUST'
+    | 'PHOENIX'
+    | 'VOID'
+    | 'EMBER'
+    | 'LEAF'
+    | 'RAIN'
+    | 'DUST'
+    | 'BUBBLE'
+    | 'SPARKLE'
+    | 'PETALSTORM'
+    | 'ASH'
+    | 'AURORA'
+    | 'OCEAN'
+    | 'PRISM'
+    | 'GALAXY'
+    | 'BLOODMOON'
+    | 'DRAGONFIRE'
+    | 'CELESTIAL'
+    | 'CHAOS';
+  sfxSkinId:
+    | 'DEFAULT'
+    | 'MECH_BLUE'
+    | 'GUQIN'
+    | 'CRYSTAL'
+    | 'SWORD'
+    | 'BELL'
+    | 'DRUM'
+    | 'STORM'
+    | 'FLUTE'
+    | 'ZITHER'
+    | 'THUNDER'
+    | 'HORN';
 }
 
 export interface BattleResult {
