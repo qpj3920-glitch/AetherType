@@ -12,6 +12,7 @@ import type {
 } from '../types';
 import { clampInt } from './format';
 import { QUEST_IDS } from './quests';
+import { emptyBoosts, sanitizeBoosts } from './boosts';
 import { DEFAULT_OWNED, SHOP_ITEM_MAP } from './shop';
 
 export const SAVE_KEY = 'aethertype.save.v1';
@@ -127,6 +128,7 @@ export function createProfile(ign: string, classType: ClassType, avatarId: strin
     stats: { TH: emptyLeagueStats(), EN: emptyLeagueStats() },
     daily: freshDaily(),
     history: [],
+    boosts: emptyBoosts(),
   };
 }
 
@@ -298,6 +300,7 @@ export function sanitizeProfile(input: unknown): PlayerProfile | null {
     },
     daily: sanitizeDaily(candidate.daily),
     history: sanitizeHistory(candidate.history),
+    boosts: sanitizeBoosts(candidate.boosts),
   };
 }
 

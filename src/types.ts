@@ -109,6 +109,12 @@ export interface BattleHistoryEntry {
   rpAfter: number;
 }
 
+export interface BoostState {
+  active: { itemId: string; multiplier: number; battlesLeft: number } | null;
+  /** Per boost item: how many were bought on `day` (local date) and when the last one was bought. */
+  purchases: Record<string, { day: string; count: number; lastAt: number }>;
+}
+
 export interface PlayerProfile {
   ign: string;
   classType: ClassType;
@@ -125,6 +131,7 @@ export interface PlayerProfile {
   stats: Record<LanguageMode, LeagueStats>;
   daily: DailyQuestProgress;
   history: BattleHistoryEntry[];
+  boosts?: BoostState;
 }
 
 export interface SaveFile {
