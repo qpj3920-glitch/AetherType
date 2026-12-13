@@ -131,6 +131,20 @@ export const api = {
     if (!response.ok) throw new ApiError(response.status, body.error || `http_${response.status}`);
     return { updatedAt: body.updatedAt ?? null, conflict: null };
   },
+  /** Fire-and-forget upload used while the page is closing (keepalive lets it outlive the tab). */
+  flushSave(save: PlayerProfile, baseUpdatedAt: string | null): void {
+    try {
+      void fetch('/api/save', {
+        method: 'PUT',
+        credentials: 'include',
+        keepalive: true,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ save, baseUpdatedAt }),
+      }).catch(() => undefined);
+    } catch {
+      /* nothing more can be done while unloading */
+    }
+  },
   async saveMeta(): Promise<{ updatedAt: string | null }> {
     return request<{ updatedAt: string | null }>('/save/meta');
   },

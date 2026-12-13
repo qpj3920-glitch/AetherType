@@ -31,6 +31,7 @@ import {
   SFX_IDS,
   VFX_IDS,
 } from '../lib/save';
+import { applyBoostToExp, BOOST_MAP, canBuyBoost, purchaseBoost } from '../lib/boosts';
 import { SHOP_ITEM_MAP } from '../lib/shop';
 import { GACHA_SINGLE_COST, GACHA_TEN_COST, rollGacha, type GachaDraw } from '../lib/gacha';
 import type {
@@ -45,6 +46,8 @@ import type {
 export interface ActionResult {
   ok: boolean;
   error?: string;
+  /** True when the request was ignored on purpose (e.g. a double click) and needs no message. */
+  silent?: boolean;
 }
 
 export interface BattleReport {
@@ -55,6 +58,9 @@ export interface BattleReport {
   rankAfter: RankInfo;
   levelBefore: number;
   levelAfter: number;
+  /** Extra EXP granted by an active boost this battle (0 when none). */
+  expBonus?: number;
+  boostMultiplier?: number;
   questUpdates: Array<{
     questId: string;
     nameTH: string;
@@ -80,6 +86,7 @@ type Action =
   | { type: 'SET_CLASS'; classType: ClassType }
   | { type: 'EQUIP'; slot: EquipSlot; value: string }
   | { type: 'BUY'; itemId: string }
+  | { type: 'BUY_BOOST'; itemId: string; now: number }
   | { type: 'APPLY_BATTLE'; result: BattleResult }
   | { type: 'CLAIM_QUEST'; questId: string }
   | { type: 'GACHA'; itemIds: string[]; refunds: number; cost: number }
@@ -194,7 +201,9 @@ function applyBattle(
   });
 
   const expBefore = base.exp;
-  const expAfter = expBefore + 45 + result.wavesCleared * 8 + result.bossesDefeated * 20;
+  const baseExpGain = 45 + result.wavesCleared * 8 + result.bossesDefeated * 20;
+  const boosted = applyBoostToExp(baseExpGain, base.boosts);
+  const expAfter = expBefore + boosted.exp;
   const levelBefore = levelInfo(expBefore).level;
   const levelAfter = levelInfo(expAfter).level;
 
@@ -221,6 +230,7 @@ function applyBattle(
       ...base,
       league,
       exp: expAfter,
+      boosts: boosted.boosts,
       currencies: {
         ...base.currencies,
         spiritStones: clampInt(base.currencies.spiritStones + result.earnedStones, 0, 9999999, 0),
@@ -237,6 +247,8 @@ function applyBattle(
       rankAfter: getRank(rpAfter),
       levelBefore,
       levelAfter,
+      expBonus: boosted.bonus,
+      boostMultiplier: boosted.multiplier,
       questUpdates,
     },
   };
@@ -298,6 +310,13 @@ function reducer(state: GameState, action: Action): GameState {
               : { ...profile.currencies, spiritStones: profile.currencies.spiritStones - item.price },
         },
       };
+    }
+    case 'BUY_BOOST': {
+      if (!state.profile) return state;
+      const item = BOOST_MAP[action.itemId];
+      if (!item) return state;
+      const next = purchaseBoost(withFreshDaily(state.profile), item, action.now);
+      return next ? { ...state, profile: next } : state;
     }
     case 'GACHA': {
       if (!state.profile) return state;
@@ -373,6 +392,7 @@ interface GameApi {
   setClass: (classType: ClassType) => void;
   equip: (slot: EquipSlot, value: string) => ActionResult;
   buy: (itemId: string) => ActionResult;
+  buyBoost: (itemId: string) => ActionResult;
   pullGacha: (count: 1 | 10) => ActionResult & { draws?: GachaDraw[] };
   applyBattle: (result: BattleResult) => void;
   claimQuest: (questId: string) => ActionResult;
@@ -410,6 +430,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [state.profile, state.storageError]);
 
   const syncedAtRef = useRef<string | null>(null);
+  const latestProfileRef = useRef<PlayerProfile | null>(state.profile);
+  latestProfileRef.current = state.profile;
+  // True while a local change has not been confirmed by the server yet.
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
     if (authStatus !== 'online') {
@@ -485,11 +509,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (!cloudReady || !user || !profile) return;
     // Never upload a profile that is cached for a different account.
     if (getSaveOwner() !== user.id) return;
+    dirtyRef.current = true;
     const timer = window.setTimeout(() => {
       api
         .putSave(profile, syncedAtRef.current)
         .then((result) => {
           if (result.updatedAt) syncedAtRef.current = result.updatedAt;
+          if (latestProfileRef.current === profile) dirtyRef.current = false;
           // An admin changed this save since we last synced: take their version instead of overwriting it.
           const adminProfile = result.conflict ? sanitizeProfile(result.conflict) : null;
           if (adminProfile) dispatch({ type: 'HYDRATE', profile: adminProfile });
@@ -508,11 +534,32 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [state.profile, cloudReady, user, refreshAuth, pushTick]);
 
+  // Closing the tab inside the 1.2 s push delay would otherwise drop the last purchase or battle.
+  useEffect(() => {
+    if (!cloudReady || !user) return;
+    const flush = () => {
+      const profile = latestProfileRef.current;
+      if (!dirtyRef.current || !profile || getSaveOwner() !== user.id) return;
+      api.flushSave(profile, syncedAtRef.current);
+    };
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onHide);
+    };
+  }, [cloudReady, user]);
+
   // Pick up changes made elsewhere (admin gifts and edits) without needing a re-login.
   useEffect(() => {
     if (!cloudReady || !user) return;
     const check = async () => {
       if (document.hidden) return;
+      // Never replace the local save while a change of ours (a purchase, a battle) is still on its way up.
+      if (dirtyRef.current) return;
       try {
         const meta = await api.saveMeta();
         const known = syncedAtRef.current;
@@ -585,6 +632,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [state.profile],
   );
 
+  // Two clicks can land before React re-renders, both seeing the old state. This keeps the second one
+  // from reporting a second "success" (the reducer would also refuse it, but the toast would lie).
+  const pendingBuysRef = useRef(new Set<string>());
+  useEffect(() => {
+    pendingBuysRef.current.clear();
+  }, [state.profile]);
+
   const buy = useCallback(
     (itemId: string): ActionResult => {
       const profile = state.profile;
@@ -592,7 +646,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const item = SHOP_ITEM_MAP[itemId];
       if (!item) return { ok: false, error: 'ไม่พบไอเทมนี้ในร้านค้า' };
       if (item.price <= 0) return { ok: false, error: 'ไอเทมนี้มีอยู่แล้วตั้งแต่สร้างตัวละคร' };
-      if (profile.owned.includes(itemId)) return { ok: false, error: 'คุณเป็นเจ้าของไอเทมนี้แล้ว' };
+      if (profile.owned.includes(itemId)) return { ok: false, error: 'คุณเป็นเจ้าของไอเทมนี้แล้ว ซื้อซ้ำไม่ได้' };
+      if (pendingBuysRef.current.has(itemId)) return { ok: false, silent: true };
       const balance =
         item.currency === 'JADE' ? profile.currencies.imperialJade : profile.currencies.spiritStones;
       if (balance < item.price) {
@@ -601,7 +656,25 @@ export function GameProvider({ children }: { children: ReactNode }) {
           error: item.currency === 'JADE' ? 'หยกจักรพรรดิไม่เพียงพอ' : 'หินวิญญาณไม่เพียงพอ',
         };
       }
+      pendingBuysRef.current.add(itemId);
       dispatch({ type: 'BUY', itemId });
+      return { ok: true };
+    },
+    [state.profile],
+  );
+
+  const buyBoost = useCallback(
+    (itemId: string): ActionResult => {
+      const profile = state.profile;
+      if (!profile) return { ok: false, error: 'ยังไม่มีตัวละคร' };
+      const item = BOOST_MAP[itemId];
+      if (!item) return { ok: false, error: 'ไม่พบไอเทมนี้ในร้านค้า' };
+      if (pendingBuysRef.current.has(itemId)) return { ok: false, silent: true };
+      const now = Date.now();
+      const check = canBuyBoost(withFreshDaily(profile), item, now);
+      if (!check.ok) return { ok: false, error: check.error };
+      pendingBuysRef.current.add(itemId);
+      dispatch({ type: 'BUY_BOOST', itemId, now });
       return { ok: true };
     },
     [state.profile],
@@ -703,6 +776,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setClass,
         equip,
         buy,
+        buyBoost,
         pullGacha,
         applyBattle,
         claimQuest,

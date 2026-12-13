@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { BoostShelf } from '../components/BoostShelf';
 import { Button } from '../components/Button';
 import { CurrencyChip, EmptyState, SectionHeader, Segmented } from '../components/primitives';
 import { Icon } from '../components/Icon';
@@ -90,6 +91,7 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
 
   const handleBuy = (item: ShopItem) => {
     const result = buy(item.id);
+    if (result.silent) return;
     if (result.ok) {
       playPurchase(item.rarity);
       toast.push({
@@ -167,6 +169,8 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
           </div>
         </div>
       </section>
+
+      <BoostShelf />
 
       <section>
         <div className="flex flex-wrap items-end justify-between gap-3">

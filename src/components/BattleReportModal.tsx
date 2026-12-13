@@ -100,6 +100,12 @@ export function BattleReportModal({
                 <span className="num font-medium">{formatSigned(rpDelta)}</span>
                 <span className="text-[0.7rem] text-muted">RP</span>
               </span>
+              {report.expBonus && report.expBonus > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-jade/40 bg-jade/10 px-2.5 py-1 text-[0.68rem] text-jade">
+                  <Icon name="bolt" size={12} />
+                  บูสต์ EXP ×{report.boostMultiplier} (+{report.expBonus})
+                </span>
+              ) : null}
               {report.levelAfter > report.levelBefore ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-violet/40 bg-violet/10 px-2.5 py-1 text-[0.68rem] text-violet">
                   <Icon name="star" size={12} />
