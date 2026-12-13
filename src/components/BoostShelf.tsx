@@ -87,7 +87,7 @@ export function BoostShelf() {
               className="flex flex-col gap-3 rounded-[20px] border bg-surface p-4"
               style={{ borderColor: `${item.accent}66`, boxShadow: `0 14px 36px -24px ${item.accent}` }}
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                 <div className="min-w-0">
                   <h3 className="flex items-center gap-2 text-[0.95rem] text-text">
                     <Icon name="flame" size={16} />
@@ -100,20 +100,20 @@ export function BoostShelf() {
                   {formatNumber(item.price)}
                 </span>
               </div>
-              <dl className="grid grid-cols-3 gap-2 text-[0.68rem] text-faint">
-                <div>
+              <dl className="grid grid-cols-2 gap-x-2 gap-y-3 text-[0.68rem] text-faint sm:grid-cols-3">
+                <div className="flex flex-col gap-2.5 leading-normal">
                   <dt>วันนี้</dt>
-                  <dd className="mt-0.5 text-[0.8rem] text-text">
+                  <dd className="text-[0.8rem] text-text">
                     {status.usedToday}/{item.dailyLimit}
                   </dd>
                 </div>
-                <div>
+                <div className="flex flex-col gap-2.5 leading-normal">
                   <dt>คูลดาวน์</dt>
-                  <dd className="mt-0.5 text-[0.8rem] text-text">{Math.round(item.cooldownMs / 60_000)} นาที</dd>
+                  <dd className="text-[0.8rem] text-text">{Math.round(item.cooldownMs / 60_000)} นาที</dd>
                 </div>
-                <div>
+                <div className="flex flex-col gap-2.5 leading-normal">
                   <dt>สะสมสูงสุด</dt>
-                  <dd className="mt-0.5 text-[0.8rem] text-text">{item.maxStack} รอบ</dd>
+                  <dd className="text-[0.8rem] text-text">{item.maxStack} รอบ</dd>
                 </div>
               </dl>
               <Button size="sm" disabled={!check.ok && (blockedByQuota || status.cooldownLeftMs > 0)} onClick={() => handleBuy(item)}>

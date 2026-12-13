@@ -71,7 +71,7 @@ export function Gacha({ onNavigate }: { onNavigate: (screen: ScreenId) => void }
               return (
                 <li
                   key={entry.rarity}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-line/70 bg-void/40 px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-line/70 bg-void/40 px-3 py-2"
                 >
                   <span className="flex items-center gap-2 text-sm" style={{ color: meta.text }}>
                     <span className="h-2.5 w-2.5 rounded-full" style={{ background: meta.accent }} />

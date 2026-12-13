@@ -310,10 +310,8 @@
   }
 
   .bottom-nav {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    position: relative;
+    flex: none;
     z-index: 40;
     display: grid;
     grid-auto-flow: column;

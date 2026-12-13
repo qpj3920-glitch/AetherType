@@ -50,12 +50,13 @@ export function Shell({
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
+    document.querySelector('main')?.scrollTo({ top: 0 });
   }, [screen]);
 
   if (!profile) return null;
 
   return (
-    <div className="min-h-dvh">
+    <div className="flex h-dvh flex-col overflow-hidden sm:block sm:h-auto sm:min-h-dvh sm:overflow-visible">
       <header className="sticky top-0 z-30 border-b border-line/70 bg-[#07070c]">
         <div className="mx-auto flex h-16 w-full max-w-[1180px] items-center justify-between gap-3 px-4 sm:px-6">
           <button
@@ -133,26 +134,28 @@ export function Shell({
         <AnnouncementBar variant="strip" />
       </header>
 
-      <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:pb-14">
-        {storageError ? (
-          <div
-            role="alert"
-            className="mb-5 flex flex-col gap-2 rounded-xl border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-coral sm:flex-row sm:items-center sm:justify-between"
-          >
-            <span className="flex items-start gap-2">
-              <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
-              บันทึกอัตโนมัติไม่สำเร็จ — เบราว์เซอร์อาจไม่ให้พื้นที่เก็บข้อมูล ลอง Export เซฟไว้กันข้อมูลหาย
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigate('profile')}
-              className="shrink-0 self-start rounded-full border border-coral/40 px-3 py-1 text-xs transition hover:bg-coral/10 sm:self-auto"
+      <main className="min-h-0 flex-1 overflow-y-auto sm:flex-none sm:overflow-visible">
+        <div className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:pb-14">
+          {storageError ? (
+            <div
+              role="alert"
+              className="mb-5 flex flex-col gap-2 rounded-xl border border-coral/40 bg-coral/10 px-4 py-3 text-sm text-coral sm:flex-row sm:items-center sm:justify-between"
             >
-              ไปที่ข้อมูลเซฟ
-            </button>
-          </div>
-        ) : null}
-        {children}
+              <span className="flex items-start gap-2">
+                <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+                บันทึกอัตโนมัติไม่สำเร็จ — เบราว์เซอร์อาจไม่ให้พื้นที่เก็บข้อมูล ลอง Export เซฟไว้กันข้อมูลหาย
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigate('profile')}
+                className="shrink-0 self-start rounded-full border border-coral/40 px-3 py-1 text-xs transition hover:bg-coral/10 sm:self-auto"
+              >
+                ไปที่ข้อมูลเซฟ
+              </button>
+            </div>
+          ) : null}
+          {children}
+        </div>
       </main>
 
       <footer className="mx-auto hidden w-full max-w-[1180px] items-center justify-between gap-4 border-t border-line/60 px-6 py-5 text-[0.66rem] text-faint lg:flex">
