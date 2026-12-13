@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { useAuth } from './AuthContext';
 import { clampInt, levelInfo } from '../lib/format';
 import {
@@ -20,6 +20,8 @@ import {
 import { getRank, type RankInfo } from '../lib/rank';
 import {
   clearProfile,
+  getSaveOwner,
+  setSaveOwner,
   createProfile,
   loadProfile,
   normalizeDaily,
@@ -383,8 +385,10 @@ const GameContext = createContext<GameApi | null>(null);
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, initialState);
-  const { status: authStatus, user } = useAuth();
+  const { status: authStatus, user, refresh: refreshAuth } = useAuth();
   const [cloudReady, setCloudReady] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
+  const [pushTick, setPushTick] = useState(0);
 
   useEffect(() => {
     if (!state.profile) return;
@@ -395,9 +399,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const syncedAtRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (authStatus !== 'online' || !user) {
+    if (authStatus !== 'online') {
+      // Offline: keep whatever is cached locally, just stop syncing.
       setCloudReady(false);
       syncedAtRef.current = null;
+      return;
+    }
+    if (!user) {
+      setCloudReady(false);
+      syncedAtRef.current = null;
+      // Signed out: the cached save belongs to the account that just left, so it must not
+      // follow the next person who signs in on this browser.
+      if (getSaveOwner()) {
+        setSaveOwner(null);
+        dispatch({ type: 'RESET' });
+      }
       return;
     }
     let cancelled = false;
@@ -408,26 +424,41 @@ export function GameProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         syncedAtRef.current = remote.updatedAt;
         const remoteProfile = remote.save ? sanitizeProfile(remote.save) : null;
+        const owner = getSaveOwner();
         if (remoteProfile) {
+          // The account's own cloud save always wins over whatever is cached on this device.
           dispatch({ type: 'HYDRATE', profile: remoteProfile });
+        } else if (owner && owner !== user.id) {
+          // Cached save is another account's and this account has none yet: start fresh.
+          dispatch({ type: 'RESET' });
         } else if (state.profile) {
+          // Guest progress (or this account's own cache): claim it as this account's first cloud save.
           const pushed = await api.putSave(state.profile, null);
+          if (cancelled) return;
           syncedAtRef.current = pushed.updatedAt;
         }
+        setSaveOwner(user.id);
         if (!cancelled) setCloudReady(true);
-      } catch {
-        if (!cancelled) setCloudReady(false);
+      } catch (error) {
+        if (cancelled) return;
+        setCloudReady(false);
+        // Network / server hiccup: try again instead of silently never syncing.
+        if (!(error instanceof ApiError) || error.status >= 500) {
+          window.setTimeout(() => setRetryTick((tick) => tick + 1), 5000);
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authStatus, user?.id]);
+  }, [authStatus, user?.id, retryTick]);
 
   useEffect(() => {
     const profile = state.profile;
     if (!cloudReady || !user || !profile) return;
+    // Never upload a profile that is cached for a different account.
+    if (getSaveOwner() !== user.id) return;
     const timer = window.setTimeout(() => {
       api
         .putSave(profile, syncedAtRef.current)
@@ -437,10 +468,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
           const adminProfile = result.conflict ? sanitizeProfile(result.conflict) : null;
           if (adminProfile) dispatch({ type: 'HYDRATE', profile: adminProfile });
         })
-        .catch(() => setCloudReady(false));
+        .catch((error) => {
+          if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+            setCloudReady(false);
+            void refreshAuth();
+          } else {
+            // Transient failure: keep the local change and push it again shortly
+            // (cloud stays "ready" so the newer remote save is not pulled over unsent progress).
+            window.setTimeout(() => setPushTick((tick) => tick + 1), 5000);
+          }
+        });
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [state.profile, cloudReady, user]);
+  }, [state.profile, cloudReady, user, refreshAuth, pushTick]);
 
   // Pick up changes made elsewhere (admin gifts and edits) without needing a re-login.
   useEffect(() => {
