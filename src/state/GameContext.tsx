@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useReducer,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -366,9 +367,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (!saved && !state.storageError) dispatch({ type: 'STORAGE_ERROR' });
   }, [state.profile, state.storageError]);
 
+  const syncedAtRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (authStatus !== 'online' || !user) {
       setCloudReady(false);
+      syncedAtRef.current = null;
       return;
     }
     let cancelled = false;
@@ -377,11 +381,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
       try {
         const remote = await api.getSave();
         if (cancelled) return;
+        syncedAtRef.current = remote.updatedAt;
         const remoteProfile = remote.save ? sanitizeProfile(remote.save) : null;
         if (remoteProfile) {
           dispatch({ type: 'HYDRATE', profile: remoteProfile });
         } else if (state.profile) {
-          await api.putSave(state.profile);
+          const pushed = await api.putSave(state.profile, null);
+          syncedAtRef.current = pushed.updatedAt;
         }
         if (!cancelled) setCloudReady(true);
       } catch {
@@ -398,10 +404,44 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const profile = state.profile;
     if (!cloudReady || !user || !profile) return;
     const timer = window.setTimeout(() => {
-      api.putSave(profile).catch(() => setCloudReady(false));
+      api
+        .putSave(profile, syncedAtRef.current)
+        .then((result) => {
+          if (result.updatedAt) syncedAtRef.current = result.updatedAt;
+          // An admin changed this save since we last synced: take their version instead of overwriting it.
+          const adminProfile = result.conflict ? sanitizeProfile(result.conflict) : null;
+          if (adminProfile) dispatch({ type: 'HYDRATE', profile: adminProfile });
+        })
+        .catch(() => setCloudReady(false));
     }, 1200);
     return () => window.clearTimeout(timer);
   }, [state.profile, cloudReady, user]);
+
+  // Pick up changes made elsewhere (admin gifts and edits) without needing a re-login.
+  useEffect(() => {
+    if (!cloudReady || !user) return;
+    const check = async () => {
+      if (document.hidden) return;
+      try {
+        const meta = await api.saveMeta();
+        const known = syncedAtRef.current;
+        if (!meta.updatedAt || !known || Date.parse(meta.updatedAt) <= Date.parse(known)) return;
+        const remote = await api.getSave();
+        const remoteProfile = remote.save ? sanitizeProfile(remote.save) : null;
+        syncedAtRef.current = remote.updatedAt;
+        if (remoteProfile) dispatch({ type: 'HYDRATE', profile: remoteProfile });
+      } catch {
+        /* offline: try again on the next tick */
+      }
+    };
+    const timer = window.setInterval(() => void check(), 15_000);
+    const onVisible = () => void check();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [cloudReady, user]);
 
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {

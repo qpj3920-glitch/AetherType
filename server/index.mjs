@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS settings (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text;
+ALTER TABLE saves ADD COLUMN IF NOT EXISTS admin_edit_at timestamptz;
 CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS save_board_idx ON saves(league, rp DESC);
 `;
@@ -414,6 +415,11 @@ app.get('/api/save', requireUser, async (req, res) => {
   res.json({ save: rows[0]?.data ?? null, updatedAt: rows[0]?.updated_at ?? null });
 });
 
+app.get('/api/save/meta', requireUser, async (req, res) => {
+  const { rows } = await pool.query('SELECT updated_at FROM saves WHERE user_id = $1', [req.user.id]);
+  res.json({ updatedAt: rows[0]?.updated_at ?? null });
+});
+
 app.put('/api/save', requireUser, async (req, res) => {
   if (req.user.banned) return res.status(403).json({ error: 'banned' });
   const data = req.body?.save;
@@ -422,7 +428,19 @@ app.put('/api/save', requireUser, async (req, res) => {
   if (size > MAX_SAVE_BYTES) return res.status(413).json({ error: 'save_too_large' });
   const d = deriveSave(data);
   if (!d) return res.status(400).json({ error: 'invalid_save' });
-  await pool.query(
+
+  // An admin edited this save after the client last synced: do not overwrite it, hand it back instead.
+  const base = typeof req.body?.baseUpdatedAt === 'string' ? Date.parse(req.body.baseUpdatedAt) : NaN;
+  const { rows: current } = await pool.query(
+    'SELECT data, updated_at, admin_edit_at FROM saves WHERE user_id = $1',
+    [req.user.id],
+  );
+  const adminEditAt = current[0]?.admin_edit_at ? new Date(current[0].admin_edit_at).getTime() : 0;
+  if (adminEditAt && !(base >= adminEditAt)) {
+    return res.status(409).json({ error: 'save_changed', save: current[0].data, updatedAt: current[0].updated_at });
+  }
+
+  const { rows } = await pool.query(
     `INSERT INTO saves(user_id, data, ign, class_type, league, rp, peak_wpm, accuracy,
                        avatar_id, frame_id, banner_id, title_id, updated_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now())
@@ -430,11 +448,12 @@ app.put('/api/save', requireUser, async (req, res) => {
        data = EXCLUDED.data, ign = EXCLUDED.ign, class_type = EXCLUDED.class_type,
        league = EXCLUDED.league, rp = EXCLUDED.rp, peak_wpm = EXCLUDED.peak_wpm,
        accuracy = EXCLUDED.accuracy, avatar_id = EXCLUDED.avatar_id, frame_id = EXCLUDED.frame_id,
-       banner_id = EXCLUDED.banner_id, title_id = EXCLUDED.title_id, updated_at = now()`,
+       banner_id = EXCLUDED.banner_id, title_id = EXCLUDED.title_id, updated_at = now()
+     RETURNING updated_at`,
     [req.user.id, data, d.ign, d.class_type, d.league, d.rp, d.peak_wpm, d.accuracy,
       d.avatar_id, d.frame_id, d.banner_id, d.title_id],
   );
-  res.json({ ok: true, updatedAt: new Date().toISOString() });
+  res.json({ ok: true, updatedAt: rows[0].updated_at });
 });
 
 app.get('/api/leaderboard', async (req, res) => {
@@ -505,79 +524,245 @@ app.get('/api/admin/users', requireAdmin, async (req, res) => {
   });
 });
 
+const MAX_CURRENCY = 9_999_999;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EQUIP_KEYS = ['avatarId', 'frameId', 'bannerId', 'titleId', 'vfxSkinId', 'sfxSkinId'];
+const SAVE_OP_KEYS = [
+  'spiritStones', 'imperialJade', 'setStones', 'setJade', 'giftStones', 'giftJade',
+  'ign', 'exp', 'rp', 'addItems', 'removeItems', 'equipped',
+];
+
+function itemList(value, limit = 300) {
+  if (!Array.isArray(value)) return [];
+  return value.filter((v) => typeof v === 'string' && v.length > 0 && v.length <= 40).slice(0, limit);
+}
+
+function applySaveOps(save, b) {
+  const clamp = (n) => int(n, 0, MAX_CURRENCY, 0);
+  const cur = save.currencies && typeof save.currencies === 'object' ? save.currencies : {};
+  save.currencies = cur;
+  cur.spiritStones = clamp(cur.spiritStones);
+  cur.imperialJade = clamp(cur.imperialJade);
+  const setStones = b.setStones ?? b.spiritStones;
+  const setJade = b.setJade ?? b.imperialJade;
+  if (setStones !== undefined) cur.spiritStones = clamp(setStones);
+  if (setJade !== undefined) cur.imperialJade = clamp(setJade);
+  if (b.giftStones !== undefined) {
+    cur.spiritStones = clamp(cur.spiritStones + int(b.giftStones, -MAX_CURRENCY, MAX_CURRENCY, 0));
+  }
+  if (b.giftJade !== undefined) {
+    cur.imperialJade = clamp(cur.imperialJade + int(b.giftJade, -MAX_CURRENCY, MAX_CURRENCY, 0));
+  }
+  if (typeof b.ign === 'string' && b.ign.trim()) save.ign = str(b.ign.trim(), 24);
+  if (b.exp !== undefined) save.exp = int(b.exp, 0, 99_999_999, 0);
+  if (b.rp && typeof b.rp === 'object') {
+    save.stats = save.stats && typeof save.stats === 'object' ? save.stats : {};
+    for (const league of ['TH', 'EN']) {
+      if (b.rp[league] === undefined) continue;
+      const entry = save.stats[league] && typeof save.stats[league] === 'object' ? save.stats[league] : {};
+      const rp = int(b.rp[league], 0, 99_999, 0);
+      entry.rp = rp;
+      entry.peakRp = Math.max(int(entry.peakRp, 0, 99_999, 0), rp);
+      save.stats[league] = entry;
+    }
+  }
+  const owned = new Set(itemList(save.owned, 2000));
+  for (const id of itemList(b.addItems)) owned.add(id);
+  for (const id of itemList(b.removeItems)) owned.delete(id);
+  save.owned = [...owned];
+  if (b.equipped && typeof b.equipped === 'object') {
+    save.equipped = save.equipped && typeof save.equipped === 'object' ? save.equipped : {};
+    for (const key of EQUIP_KEYS) {
+      if (typeof b.equipped[key] === 'string' && b.equipped[key].length <= 32) save.equipped[key] = b.equipped[key];
+    }
+  }
+}
+
+const SAVE_UPDATE_SQL = `UPDATE saves SET data = $2, ign = $3, class_type = $4, league = $5, rp = $6,
+  peak_wpm = $7, accuracy = $8, avatar_id = $9, frame_id = $10, banner_id = $11, title_id = $12,
+  updated_at = now(), admin_edit_at = now() WHERE user_id = $1 RETURNING updated_at`;
+
+async function adminEditSave(userId, mutate) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT data FROM saves WHERE user_id = $1 FOR UPDATE', [userId]);
+    if (!rows[0]) {
+      await client.query('ROLLBACK');
+      return { error: 'no_save' };
+    }
+    const data = rows[0].data;
+    mutate(data);
+    if (Buffer.byteLength(JSON.stringify(data)) > MAX_SAVE_BYTES) {
+      await client.query('ROLLBACK');
+      return { error: 'save_too_large' };
+    }
+    const d = deriveSave(data);
+    const { rows: out } = await client.query(SAVE_UPDATE_SQL, [
+      userId, data, d.ign, d.class_type, d.league, d.rp, d.peak_wpm, d.accuracy,
+      d.avatar_id, d.frame_id, d.banner_id, d.title_id,
+    ]);
+    await client.query('COMMIT');
+    return { updatedAt: out[0].updated_at, save: data };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+app.get('/api/admin/users/:id', requireAdmin, async (req, res) => {
+  if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'not_found' });
+  const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [req.params.id]);
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  const { rows: saves } = await pool.query('SELECT data, updated_at FROM saves WHERE user_id = $1', [req.params.id]);
+  res.json({
+    user: { ...publicUser(rows[0]), hasPassword: Boolean(rows[0].password_hash), hasGoogle: Boolean(rows[0].google_sub) },
+    save: saves[0]?.data ?? null,
+    saveUpdated: saves[0]?.updated_at ?? null,
+  });
+});
+
+app.post('/api/admin/users', requireAdmin, async (req, res) => {
+  const email = str(req.body?.email, 254).trim().toLowerCase();
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const name = str(req.body?.name, 80).trim();
+  const role = req.body?.role === 'admin' ? 'admin' : 'player';
+  if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'invalid_email' });
+  if (password.length < 8 || password.length > 128) return res.status(400).json({ error: 'weak_password' });
+  const hash = await hashPassword(password);
+  const { rows } = await pool.query(
+    `INSERT INTO users(email, name, password_hash, role) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (email) DO NOTHING RETURNING *`,
+    [email, name || email.split('@')[0], hash, role],
+  );
+  if (!rows[0]) return res.status(409).json({ error: 'email_taken' });
+  await audit(req, 'user.create', rows[0].id, { email, role });
+  res.json({ user: publicUser(rows[0]) });
+});
+
 app.patch('/api/admin/users/:id', requireAdmin, async (req, res) => {
   const id = req.params.id;
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  if (!UUID_RE.test(id)) return res.status(404).json({ error: 'not_found' });
   const { rows: found } = await pool.query('SELECT * FROM users WHERE id = $1', [id]);
   const target = found[0];
   if (!target) return res.status(404).json({ error: 'not_found' });
+  if (id === req.user.id && ((b.role && b.role !== 'admin') || b.banned === true)) {
+    return res.status(400).json({ error: 'cannot_demote_self' });
+  }
   if (target.email === OWNER_EMAIL) {
-    if (req.body?.role && req.body.role !== 'admin') {
-      return res.status(400).json({ error: 'owner_must_stay_admin' });
-    }
-    if (req.body?.banned === true) return res.status(400).json({ error: 'owner_cannot_be_banned' });
+    if (b.role && b.role !== 'admin') return res.status(400).json({ error: 'owner_must_stay_admin' });
+    if (b.banned === true) return res.status(400).json({ error: 'owner_cannot_be_banned' });
+  }
+  if (b.newPassword !== undefined && (typeof b.newPassword !== 'string' || b.newPassword.length < 8 || b.newPassword.length > 128)) {
+    return res.status(400).json({ error: 'weak_password' });
+  }
+
+  let saveResult = null;
+  if (SAVE_OP_KEYS.some((key) => b[key] !== undefined)) {
+    saveResult = await adminEditSave(id, (save) => applySaveOps(save, b));
+    if (saveResult.error) return res.status(409).json({ error: saveResult.error });
   }
 
   const updates = [];
   const values = [];
-  if (req.body?.role === 'admin' || req.body?.role === 'player') {
+  if (b.role === 'admin' || b.role === 'player') {
     updates.push(`role = $${values.length + 1}`);
-    values.push(req.body.role);
+    values.push(b.role);
   }
-  if (typeof req.body?.banned === 'boolean') {
+  if (typeof b.banned === 'boolean') {
     updates.push(`banned = $${values.length + 1}`);
-    values.push(req.body.banned);
+    values.push(b.banned);
+  }
+  if (typeof b.name === 'string' && b.name.trim()) {
+    updates.push(`name = $${values.length + 1}`);
+    values.push(str(b.name.trim(), 80));
+  }
+  if (typeof b.newPassword === 'string') {
+    updates.push(`password_hash = $${values.length + 1}`);
+    values.push(await hashPassword(b.newPassword));
   }
   if (updates.length) {
     values.push(id);
     await pool.query(`UPDATE users SET ${updates.join(', ')} WHERE id = $${values.length}`, values);
   }
-
-  const { rows: saveRows } = await pool.query('SELECT data FROM saves WHERE user_id = $1', [id]);
-  if (saveRows[0]) {
-    const save = saveRows[0].data;
-    let changed = false;
-    if (Number.isFinite(Number(req.body?.spiritStones))) {
-      save.currencies = save.currencies || {};
-      save.currencies.spiritStones = int(req.body.spiritStones, 0, 9_999_999);
-      changed = true;
-    }
-    if (Number.isFinite(Number(req.body?.imperialJade))) {
-      save.currencies = save.currencies || {};
-      save.currencies.imperialJade = int(req.body.imperialJade, 0, 9_999_999);
-      changed = true;
-    }
-    if (Array.isArray(req.body?.addItems)) {
-      const owned = new Set(Array.isArray(save.owned) ? save.owned : []);
-      for (const item of req.body.addItems.slice(0, 60)) {
-        if (typeof item === 'string' && item.length <= 40) owned.add(item);
-      }
-      save.owned = [...owned];
-      changed = true;
-    }
-    if (changed) {
-      const d = deriveSave(save);
-      await pool.query(
-        `UPDATE saves SET data = $2, ign = $3, rp = $4, peak_wpm = $5, accuracy = $6, updated_at = now()
-         WHERE user_id = $1`,
-        [id, save, d.ign, d.rp, d.peak_wpm, d.accuracy],
-      );
-    }
-  }
-  if (req.body?.banned === true) {
+  if (b.banned === true || b.forceLogout === true || typeof b.newPassword === 'string') {
     await pool.query('DELETE FROM sessions WHERE user_id = $1', [id]);
   }
-  await audit(req, 'user.update', id, {
-    role: req.body?.role,
-    banned: req.body?.banned,
-    spiritStones: req.body?.spiritStones,
-    imperialJade: req.body?.imperialJade,
-    addItems: req.body?.addItems,
-  });
+
+  const detail = {};
+  for (const key of [...SAVE_OP_KEYS, 'role', 'banned', 'name', 'forceLogout']) {
+    if (b[key] !== undefined) detail[key] = b[key];
+  }
+  if (typeof b.newPassword === 'string') detail.passwordReset = true;
+  await audit(req, 'user.update', id, detail);
   const { rows: after } = await pool.query('SELECT * FROM users WHERE id = $1', [id]);
-  res.json({ user: publicUser(after[0]) });
+  res.json({ user: publicUser(after[0]), save: saveResult?.save ?? undefined });
+});
+
+app.put('/api/admin/users/:id/save', requireAdmin, async (req, res) => {
+  if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'not_found' });
+  const data = req.body?.save;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return res.status(400).json({ error: 'invalid_save' });
+  if (Buffer.byteLength(JSON.stringify(data)) > MAX_SAVE_BYTES) return res.status(413).json({ error: 'save_too_large' });
+  const { rows: users } = await pool.query('SELECT id FROM users WHERE id = $1', [req.params.id]);
+  if (!users[0]) return res.status(404).json({ error: 'not_found' });
+  const d = deriveSave(data);
+  const { rows } = await pool.query(
+    `INSERT INTO saves(user_id, data, ign, class_type, league, rp, peak_wpm, accuracy,
+                       avatar_id, frame_id, banner_id, title_id, updated_at, admin_edit_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now(), now())
+     ON CONFLICT (user_id) DO UPDATE SET
+       data = EXCLUDED.data, ign = EXCLUDED.ign, class_type = EXCLUDED.class_type,
+       league = EXCLUDED.league, rp = EXCLUDED.rp, peak_wpm = EXCLUDED.peak_wpm,
+       accuracy = EXCLUDED.accuracy, avatar_id = EXCLUDED.avatar_id, frame_id = EXCLUDED.frame_id,
+       banner_id = EXCLUDED.banner_id, title_id = EXCLUDED.title_id,
+       updated_at = now(), admin_edit_at = now()
+     RETURNING updated_at`,
+    [req.params.id, data, d.ign, d.class_type, d.league, d.rp, d.peak_wpm, d.accuracy,
+      d.avatar_id, d.frame_id, d.banner_id, d.title_id],
+  );
+  await audit(req, 'save.replace', req.params.id, { bytes: Buffer.byteLength(JSON.stringify(data)) });
+  res.json({ ok: true, updatedAt: rows[0].updated_at });
+});
+
+app.delete('/api/admin/users/:id/save', requireAdmin, async (req, res) => {
+  if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'not_found' });
+  await pool.query('DELETE FROM saves WHERE user_id = $1', [req.params.id]);
+  await audit(req, 'save.reset', req.params.id, {});
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/gift', requireAdmin, async (req, res) => {
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const stones = int(b.stones, -MAX_CURRENCY, MAX_CURRENCY, 0);
+  const jade = int(b.jade, -MAX_CURRENCY, MAX_CURRENCY, 0);
+  const items = itemList(b.items, 200);
+  if (!stones && !jade && items.length === 0) return res.status(400).json({ error: 'nothing_to_give' });
+  const everyone = b.target === 'all';
+  if (!everyone && !UUID_RE.test(String(b.target))) return res.status(400).json({ error: 'invalid_target' });
+  const { rowCount } = await pool.query(
+    `UPDATE saves SET
+       data = jsonb_set(
+         jsonb_set(data, '{currencies}', COALESCE(data->'currencies', '{}'::jsonb) || jsonb_build_object(
+           'spiritStones', LEAST($1::numeric, GREATEST(0, trunc(COALESCE((data#>>'{currencies,spiritStones}')::numeric, 0)) + $2::numeric)),
+           'imperialJade', LEAST($1::numeric, GREATEST(0, trunc(COALESCE((data#>>'{currencies,imperialJade}')::numeric, 0)) + $3::numeric)))),
+         '{owned}',
+         (SELECT COALESCE(jsonb_agg(DISTINCT v), '[]'::jsonb)
+            FROM jsonb_array_elements_text(COALESCE(data->'owned', '[]'::jsonb) || $4::jsonb) AS v)),
+       updated_at = now(), admin_edit_at = now()
+     WHERE $5::boolean OR user_id = NULLIF($6, '')::uuid`,
+    [MAX_CURRENCY, stones, jade, JSON.stringify(items), everyone, everyone ? '' : String(b.target)],
+  );
+  await audit(req, everyone ? 'gift.all' : 'gift.user', everyone ? '*' : String(b.target), { stones, jade, items, recipients: rowCount });
+  res.json({ ok: true, recipients: rowCount });
 });
 
 app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
+  if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'not_found' });
+  if (req.params.id === req.user.id) return res.status(400).json({ error: 'cannot_delete_self' });
   const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [req.params.id]);
   if (!rows[0]) return res.status(404).json({ error: 'not_found' });
   if (rows[0].email === OWNER_EMAIL) return res.status(400).json({ error: 'cannot_delete_owner' });
@@ -589,7 +774,7 @@ app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
 app.get('/api/admin/audit', requireAdmin, async (_req, res) => {
   const { rows } = await pool.query(
     `SELECT id, actor_email, action, target, detail, created_at
-     FROM admin_audit ORDER BY created_at DESC LIMIT 60`,
+     FROM admin_audit ORDER BY created_at DESC LIMIT 100`,
   );
   res.json({ entries: rows });
 });

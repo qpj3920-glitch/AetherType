@@ -17,6 +17,24 @@ export interface SiteConfig {
   announcement: string;
 }
 
+export interface AdminUserPatch {
+  role?: 'admin' | 'player';
+  banned?: boolean;
+  name?: string;
+  newPassword?: string;
+  forceLogout?: boolean;
+  ign?: string;
+  exp?: number;
+  rp?: { TH?: number; EN?: number };
+  setStones?: number;
+  setJade?: number;
+  giftStones?: number;
+  giftJade?: number;
+  addItems?: string[];
+  removeItems?: string[];
+  equipped?: Partial<Record<'avatarId' | 'frameId' | 'bannerId' | 'titleId' | 'vfxSkinId' | 'sfxSkinId', string>>;
+}
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -70,8 +88,29 @@ export const api = {
   async getSave(): Promise<{ save: PlayerProfile | null; updatedAt: string | null }> {
     return request<{ save: PlayerProfile | null; updatedAt: string | null }>('/save');
   },
-  async putSave(save: PlayerProfile): Promise<void> {
-    await request('/save', { method: 'PUT', body: JSON.stringify({ save }) });
+  async putSave(
+    save: PlayerProfile,
+    baseUpdatedAt: string | null,
+  ): Promise<{ updatedAt: string | null; conflict: PlayerProfile | null }> {
+    const response = await fetch('/api/save', {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ save, baseUpdatedAt }),
+    });
+    const body = (await response.json().catch(() => ({}))) as {
+      updatedAt?: string;
+      save?: PlayerProfile;
+      error?: string;
+    };
+    if (response.status === 409 && body.error === 'save_changed' && body.save) {
+      return { updatedAt: body.updatedAt ?? null, conflict: body.save };
+    }
+    if (!response.ok) throw new ApiError(response.status, body.error || `http_${response.status}`);
+    return { updatedAt: body.updatedAt ?? null, conflict: null };
+  },
+  async saveMeta(): Promise<{ updatedAt: string | null }> {
+    return request<{ updatedAt: string | null }>('/save/meta');
   },
   async leaderboard(league: LanguageMode, metric: 'rp' | 'wpm'): Promise<LeaderboardEntry[]> {
     const data = await request<{ entries: LeaderboardEntry[] }>(
@@ -94,19 +133,32 @@ export const api = {
         >;
       }>(`/admin/users?q=${encodeURIComponent(query)}`);
     },
-    async updateUser(
-      id: string,
-      patch: {
-        role?: 'admin' | 'player';
-        banned?: boolean;
-        spiritStones?: number;
-        imperialJade?: number;
-        addItems?: string[];
-      },
-    ) {
-      return request<{ user: AccountUser }>(`/admin/users/${id}`, {
+    async user(id: string) {
+      return request<{
+        user: AccountUser & { hasPassword: boolean; hasGoogle: boolean };
+        save: PlayerProfile | null;
+        saveUpdated: string | null;
+      }>(`/admin/users/${id}`);
+    },
+    async createUser(input: { email: string; password: string; name: string; role: 'admin' | 'player' }) {
+      return request<{ user: AccountUser }>('/admin/users', { method: 'POST', body: JSON.stringify(input) });
+    },
+    async updateUser(id: string, patch: AdminUserPatch) {
+      return request<{ user: AccountUser; save?: PlayerProfile }>(`/admin/users/${id}`, {
         method: 'PATCH',
         body: JSON.stringify(patch),
+      });
+    },
+    async replaceSave(id: string, save: unknown) {
+      return request<{ ok: true }>(`/admin/users/${id}/save`, { method: 'PUT', body: JSON.stringify({ save }) });
+    },
+    async resetSave(id: string) {
+      return request<{ ok: true }>(`/admin/users/${id}/save`, { method: 'DELETE' });
+    },
+    async gift(input: { target: string; stones: number; jade: number; items: string[] }) {
+      return request<{ ok: true; recipients: number }>('/admin/gift', {
+        method: 'POST',
+        body: JSON.stringify(input),
       });
     },
     async deleteUser(id: string) {
