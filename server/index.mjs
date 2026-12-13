@@ -69,6 +69,24 @@ CREATE TABLE IF NOT EXISTS settings (
   value jsonb NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS redeem_codes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  code text UNIQUE NOT NULL,
+  stones bigint NOT NULL DEFAULT 0,
+  jade bigint NOT NULL DEFAULT 0,
+  items jsonb NOT NULL DEFAULT '[]'::jsonb,
+  max_uses integer NOT NULL DEFAULT 1,
+  uses integer NOT NULL DEFAULT 0,
+  active boolean NOT NULL DEFAULT true,
+  created_by text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS redeem_claims (
+  code_id uuid NOT NULL REFERENCES redeem_codes(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  claimed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (code_id, user_id)
+);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text;
 ALTER TABLE saves ADD COLUMN IF NOT EXISTS admin_edit_at timestamptz;
 CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions(user_id);
@@ -268,6 +286,137 @@ app.get('/api/config', async (_req, res) => {
     announcement: rows[0]?.value?.text ?? '',
   });
 });
+
+const CODE_RE = /^[A-Z0-9][A-Z0-9-]{2,31}$/;
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function normaliseCode(value) {
+  return String(value ?? '').trim().toUpperCase().replace(/\s+/g, '');
+}
+
+function randomCode() {
+  let tail = '';
+  for (let i = 0; i < 6; i += 1) tail += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
+  return `AETHER-${tail}`;
+}
+
+app.post('/api/redeem', requireUser, async (req, res) => {
+  if (req.user.banned) return res.status(403).json({ error: 'banned' });
+  const code = normaliseCode(req.body?.code);
+  if (!CODE_RE.test(code)) return res.status(400).json({ error: 'invalid_code' });
+  const client = await pool.connect();
+  let granted = null;
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT id, code, stones, jade, items, max_uses, uses, active
+       FROM redeem_codes WHERE code = $1 FOR UPDATE`,
+      [code],
+    );
+    const record = rows[0];
+    if (!record || !record.active) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'code_not_found' });
+    }
+    if (record.uses >= record.max_uses) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'code_exhausted' });
+    }
+    const claim = await client.query(
+      `INSERT INTO redeem_claims(code_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+      [record.id, req.user.id],
+    );
+    if (claim.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'already_redeemed' });
+    }
+    const current = await client.query('SELECT data FROM saves WHERE user_id = $1 FOR UPDATE', [req.user.id]);
+    if (!current.rows[0]) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'no_save' });
+    }
+    const data = current.rows[0].data;
+    const items = itemList(record.items, 50);
+    applySaveOps(data, {
+      giftStones: Number(record.stones) || 0,
+      giftJade: Number(record.jade) || 0,
+      addItems: items,
+    });
+    if (Buffer.byteLength(JSON.stringify(data)) > MAX_SAVE_BYTES) {
+      await client.query('ROLLBACK');
+      return res.status(413).json({ error: 'save_too_large' });
+    }
+    const d = deriveSave(data);
+    await client.query(SAVE_UPDATE_SQL, [
+      req.user.id, data, d.ign, d.class_type, d.league, d.rp, d.peak_wpm, d.accuracy,
+      d.avatar_id, d.frame_id, d.banner_id, d.title_id,
+    ]);
+    await client.query('UPDATE redeem_codes SET uses = uses + 1 WHERE id = $1', [record.id]);
+    await client.query('COMMIT');
+    granted = { stones: Number(record.stones) || 0, jade: Number(record.jade) || 0, items };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+  await audit(req, 'redeem.claim', code, granted);
+  res.json({ ok: true, ...granted });
+});
+
+function redeemRow(row) {
+  return {
+    id: row.id,
+    code: row.code,
+    stones: Number(row.stones) || 0,
+    jade: Number(row.jade) || 0,
+    items: Array.isArray(row.items) ? row.items : [],
+    maxUses: row.max_uses,
+    uses: row.uses,
+    active: row.active,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+  };
+}
+
+app.get('/api/admin/codes', requireAdmin, async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT * FROM redeem_codes ORDER BY created_at DESC LIMIT 200`,
+  );
+  res.json({ codes: rows.map(redeemRow) });
+});
+
+app.post('/api/admin/codes', requireAdmin, async (req, res) => {
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const code = normaliseCode(b.code) || randomCode();
+  if (!CODE_RE.test(code)) return res.status(400).json({ error: 'invalid_code' });
+  const stones = int(b.stones, 0, MAX_CURRENCY, 0);
+  const jade = int(b.jade, 0, MAX_CURRENCY, 0);
+  const items = itemList(b.items, 50);
+  const maxUses = int(b.maxUses, 1, 100_000, 1);
+  if (!stones && !jade && items.length === 0) return res.status(400).json({ error: 'nothing_to_give' });
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO redeem_codes(code, stones, jade, items, max_uses, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [code, stones, jade, JSON.stringify(items), maxUses, req.user.email],
+    );
+    await audit(req, 'code.create', code, { stones, jade, items, maxUses });
+    res.status(201).json({ code: redeemRow(rows[0]) });
+  } catch (error) {
+    if (error?.code === '23505') return res.status(409).json({ error: 'code_taken' });
+    throw error;
+  }
+});
+
+app.delete('/api/admin/codes/:id', requireAdmin, async (req, res) => {
+  if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'not_found' });
+  const { rows } = await pool.query('DELETE FROM redeem_codes WHERE id = $1 RETURNING code', [req.params.id]);
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  await audit(req, 'code.delete', rows[0].code, {});
+  res.json({ ok: true });
+});
+
 
 app.get('/api/auth/me', (req, res) => {
   res.json({ user: req.user ? publicUser(req.user) : null });

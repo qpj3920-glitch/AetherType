@@ -3,7 +3,7 @@ import { Button } from '../components/Button';
 import { Icon } from '../components/Icon';
 import { SectionHeader } from '../components/primitives';
 import { useToast } from '../components/Toast';
-import { api, ApiError, type AccountUser, type AdminUserPatch } from '../lib/api';
+import { api, ApiError, type AccountUser, type AdminUserPatch, type RedeemCode } from '../lib/api';
 import { formatNumber } from '../lib/format';
 import { RARITY_LABELS, SHOP_CATEGORIES, SHOP_ITEMS } from '../lib/shop';
 import { useAuth } from '../state/AuthContext';
@@ -492,6 +492,13 @@ export function Admin({ onNavigate }: { onNavigate: (screen: ScreenId) => void }
   const [giftItems, setGiftItems] = useState<Set<string>>(new Set());
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [codes, setCodes] = useState<RedeemCode[]>([]);
+  const [codeName, setCodeName] = useState('');
+  const [codeUses, setCodeUses] = useState('1');
+  const [codeStones, setCodeStones] = useState('');
+  const [codeJade, setCodeJade] = useState('');
+  const [codeItems, setCodeItems] = useState<Set<string>>(new Set());
+  const [codeBusy, setCodeBusy] = useState(false);
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newName, setNewName] = useState('');
@@ -501,11 +508,17 @@ export function Admin({ onNavigate }: { onNavigate: (screen: ScreenId) => void }
     setLoading(true);
     setError(null);
     try {
-      const [ov, list, log] = await Promise.all([api.admin.overview(), api.admin.users(search), api.admin.audit()]);
+      const [ov, list, log, codeList] = await Promise.all([
+        api.admin.overview(),
+        api.admin.users(search),
+        api.admin.audit(),
+        api.admin.codes(),
+      ]);
       setOverview(ov);
       setUsers(list.users);
       setAudit(log.entries);
       setAnnouncement(ov.announcement);
+      setCodes(codeList.codes);
     } catch (cause) {
       setError(
         cause instanceof Error && cause.message === 'forbidden' ? 'บัญชีนี้ไม่มีสิทธิ์แอดมิน' : 'โหลดข้อมูลแอดมินไม่สำเร็จ',
@@ -559,6 +572,48 @@ export function Admin({ onNavigate }: { onNavigate: (screen: ScreenId) => void }
       toast.push({ tone: 'success', title: 'อัปเดตประกาศแล้ว' });
     } catch {
       toast.push({ tone: 'error', title: 'บันทึกประกาศไม่สำเร็จ' });
+    }
+  };
+
+  const createCode = async () => {
+    const stones = Number(codeStones) || 0;
+    const jade = Number(codeJade) || 0;
+    const items = [...codeItems];
+    const maxUses = Number(codeUses) || 1;
+    if (!stones && !jade && items.length === 0) {
+      toast.push({ tone: 'error', title: 'ยังไม่ได้เลือกสิ่งที่จะแจก' });
+      return;
+    }
+    setCodeBusy(true);
+    try {
+      const res = await api.admin.createCode({ code: codeName.trim() || undefined, stones, jade, items, maxUses });
+      setCodes((prev) => [res.code, ...prev]);
+      setCodeName('');
+      setCodeStones('');
+      setCodeJade('');
+      setCodeUses('1');
+      setCodeItems(new Set());
+      toast.push({ tone: 'success', title: 'สร้างโค้ดแล้ว', description: res.code.code });
+    } catch (cause) {
+      const taken = cause instanceof ApiError && cause.code === 'code_taken';
+      toast.push({
+        tone: 'error',
+        title: 'สร้างโค้ดไม่สำเร็จ',
+        description: taken ? 'รหัสนี้มีอยู่แล้ว' : errorText(cause),
+      });
+    } finally {
+      setCodeBusy(false);
+    }
+  };
+
+  const removeCode = async (code: RedeemCode) => {
+    if (!window.confirm(`ลบโค้ด ${code.code} และสิทธิ์ที่ยังไม่ถูกใช้?`)) return;
+    try {
+      await api.admin.deleteCode(code.id);
+      setCodes((prev) => prev.filter((row) => row.id !== code.id));
+      toast.push({ tone: 'success', title: 'ลบโค้ดแล้ว', description: code.code });
+    } catch {
+      toast.push({ tone: 'error', title: 'ลบโค้ดไม่สำเร็จ' });
     }
   };
 
@@ -685,6 +740,91 @@ export function Admin({ onNavigate }: { onNavigate: (screen: ScreenId) => void }
             บันทึกประกาศ
           </Button>
         </div>
+      </section>
+
+      <section className="panel p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-text">โค้ดแลกของ</h3>
+            <p className="mt-1 text-xs text-muted">
+              ผู้เล่นกรอกที่ช่อง “แลกโค้ด” หน้าแรก — หนึ่งบัญชีแลกได้หนึ่งครั้งต่อรหัส รหัสมีจำนวนสิทธิ์ตามที่กำหนด
+            </p>
+          </div>
+          <span className="rounded-full border border-line px-2.5 py-1 text-[0.68rem] text-muted">{codes.length} รหัส</span>
+        </div>
+
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-[0.7rem] text-faint lg:col-span-2">
+            รหัส (เว้นว่างให้ระบบสุ่มให้)
+            <input
+              className={`${inputClass} mt-1 font-mono uppercase tracking-[0.1em]`}
+              value={codeName}
+              onChange={(event) => setCodeName(event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 32))}
+              placeholder="AETHER-SEASON2"
+            />
+          </label>
+          <label className="text-[0.7rem] text-faint">
+            จำนวนสิทธิ์
+            <input className={`${inputClass} mt-1`} inputMode="numeric" value={codeUses} onChange={(event) => setCodeUses(digits(event.target.value))} />
+          </label>
+          <label className="text-[0.7rem] text-faint">
+            หินวิญญาณ
+            <input className={`${inputClass} mt-1`} inputMode="numeric" value={codeStones} onChange={(event) => setCodeStones(digits(event.target.value))} />
+          </label>
+          <label className="text-[0.7rem] text-faint">
+            หยกจักรพรรดิ
+            <input className={`${inputClass} mt-1`} inputMode="numeric" value={codeJade} onChange={(event) => setCodeJade(digits(event.target.value))} />
+          </label>
+        </div>
+
+        <div className="mt-3">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-[0.7rem] text-faint">ไอเท็มในโค้ด ({codeItems.size})</p>
+            <Button size="sm" variant="ghost" onClick={() => setCodeItems(new Set())}>
+              ล้าง
+            </Button>
+          </div>
+          <ItemChips
+            selected={codeItems}
+            onToggle={(id, active) =>
+              setCodeItems((prev) => {
+                const next = new Set(prev);
+                if (active) next.add(id);
+                else next.delete(id);
+                return next;
+              })
+            }
+          />
+        </div>
+
+        <Button className="mt-4" size="sm" variant="gold" disabled={codeBusy} onClick={() => void createCode()}>
+          <Icon name="gift" size={14} /> {codeBusy ? 'กำลังสร้าง…' : 'สร้างโค้ด'}
+        </Button>
+
+        {codes.length > 0 ? (
+          <ul className="mt-4 divide-y divide-line/60 border-t border-line/60">
+            {codes.map((code) => {
+              const gifts = [
+                code.stones ? `${formatNumber(code.stones)} หิน` : '',
+                code.jade ? `${formatNumber(code.jade)} หยก` : '',
+                code.items.length ? `${code.items.length} ไอเท็ม` : '',
+              ].filter(Boolean).join(' · ');
+              return (
+                <li key={code.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <div className="min-w-0">
+                    <p className="font-mono text-sm text-text">{code.code}</p>
+                    <p className="mt-0.5 text-[0.68rem] text-muted">
+                      {gifts || 'ไม่มีของ'} · ใช้แล้ว {code.uses}/{code.maxUses}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="ghost" onClick={() => void removeCode(code)}>
+                    ลบ
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
       </section>
 
       <section className="panel p-4 sm:p-5">

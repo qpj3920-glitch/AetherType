@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Avatar } from './Avatar';
+import { AnnouncementBar } from './AnnouncementBar';
 import { Brand } from './Brand';
 import { Icon, type IconName } from './Icon';
 import { CurrencyChip } from './primitives';
@@ -43,7 +44,7 @@ export function Shell({
   children: ReactNode;
 }) {
   const { profile, storageError } = useGame();
-  const { status: authStatus, user, config, signIn } = useAuth();
+  const { status: authStatus, user, signIn } = useAuth();
   const nav = user?.role === 'admin' ? [...NAV, { id: 'admin' as ScreenId, label: 'แอดมิน', icon: 'crown' as IconName }] : NAV;
   const isDesktop = useIsDesktop();
 
@@ -125,14 +126,7 @@ export function Shell({
             </button>
           </div>
         </div>
-        {config.announcement ? (
-          <div className="border-t border-jade/20 bg-jade/[0.06]">
-            <div className="mx-auto flex w-full max-w-[1180px] items-center gap-2 px-4 py-1.5 text-[0.72rem] text-jade sm:px-6">
-              <Icon name="sparkle" size={14} />
-              <span className="min-w-0 truncate">{config.announcement}</span>
-            </div>
-          </div>
-        ) : null}
+        <AnnouncementBar variant="strip" />
       </header>
 
       <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:pb-14">

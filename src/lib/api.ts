@@ -35,6 +35,25 @@ export interface AdminUserPatch {
   equipped?: Partial<Record<'avatarId' | 'frameId' | 'bannerId' | 'titleId' | 'vfxSkinId' | 'sfxSkinId', string>>;
 }
 
+export interface RedeemCode {
+  id: string;
+  code: string;
+  stones: number;
+  jade: number;
+  items: string[];
+  maxUses: number;
+  uses: number;
+  active: boolean;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface RedeemGrant {
+  stones: number;
+  jade: number;
+  items: string[];
+}
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -66,6 +85,9 @@ export const api = {
   },
   async me(): Promise<{ user: AccountUser | null }> {
     return request<{ user: AccountUser | null }>('/auth/me');
+  },
+  async redeemCode(code: string): Promise<RedeemGrant> {
+    return request<RedeemGrant>('/redeem', { method: 'POST', body: JSON.stringify({ code }) });
   },
   async login(email: string, password: string): Promise<{ user: AccountUser }> {
     return request<{ user: AccountUser }>('/auth/login', {
@@ -160,6 +182,18 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(input),
       });
+    },
+    async codes() {
+      return request<{ codes: RedeemCode[] }>('/admin/codes');
+    },
+    async createCode(input: { code?: string; stones: number; jade: number; items: string[]; maxUses: number }) {
+      return request<{ code: RedeemCode }>('/admin/codes', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+    async deleteCode(id: string) {
+      return request<{ ok: true }>(`/admin/codes/${id}`, { method: 'DELETE' });
     },
     async deleteUser(id: string) {
       return request<{ ok: true }>(`/admin/users/${id}`, { method: 'DELETE' });

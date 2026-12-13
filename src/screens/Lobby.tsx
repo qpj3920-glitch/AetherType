@@ -5,6 +5,7 @@ import { ProfileCard } from '../components/ProfileCard';
 import { ClassBadge, CurrencyChip, ProgressBar, SectionHeader, StatTile } from '../components/primitives';
 import { QuestRow } from '../components/QuestRow';
 import { RankSeal } from '../components/RankSeal';
+import { RedeemPanel } from '../components/RedeemPanel';
 import { useToast } from '../components/Toast';
 import { useDayReset } from '../hooks/useDayReset';
 import { cn } from '../lib/cn';
@@ -132,6 +133,8 @@ export function Lobby({
           tone="jade"
         />
       </section>
+
+      <RedeemPanel />
 
       <div className="grid gap-6 lg:grid-cols-12 lg:gap-7">
         <div className="space-y-8 lg:col-span-7">

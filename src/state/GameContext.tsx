@@ -377,6 +377,7 @@ interface GameApi {
   importProfile: (profile: PlayerProfile) => void;
   resetProgress: () => void;
   dismissReport: () => void;
+  syncFromCloud: () => Promise<void>;
 }
 
 const GameContext = createContext<GameApi | null>(null);
@@ -594,6 +595,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'DISMISS_REPORT' });
   }, []);
 
+  const syncFromCloud = useCallback(async () => {
+    if (authStatus !== 'online' || !user) return;
+    try {
+      const remote = await api.getSave();
+      const remoteProfile = remote.save ? sanitizeProfile(remote.save) : null;
+      if (remote.updatedAt) syncedAtRef.current = remote.updatedAt;
+      if (remoteProfile) dispatch({ type: 'HYDRATE', profile: remoteProfile });
+    } catch {
+      /* offline: nothing to pull */
+    }
+  }, [authStatus, user]);
+
   return (
     <GameContext.Provider
       value={{
@@ -611,6 +624,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         importProfile,
         resetProgress,
         dismissReport,
+        syncFromCloud,
       }}
     >
       {children}

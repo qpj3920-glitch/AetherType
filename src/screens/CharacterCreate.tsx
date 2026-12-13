@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Brand } from '../components/Brand';
+import { AnnouncementBar } from '../components/AnnouncementBar';
 import { Button } from '../components/Button';
 import { Icon } from '../components/Icon';
 import { cn } from '../lib/cn';
@@ -57,6 +58,7 @@ export function CharacterCreate() {
       <div className="relative mx-auto grid min-h-dvh w-full max-w-[1220px] gap-8 px-4 py-7 sm:px-8 lg:grid-cols-[1fr_0.92fr] lg:items-center lg:gap-14 lg:py-12">
         <section className="min-w-0">
           <Brand />
+          <AnnouncementBar className="mt-6" />
           <p className="eyebrow mt-8 sm:mt-12">Action RPG · Typing · Roguelike</p>
           <h1 className="display-1 mt-3 max-w-[17ch] text-text">
             สลักอักขระ
