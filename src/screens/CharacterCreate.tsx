@@ -20,7 +20,7 @@ function validateIgn(raw: string): string | null {
 
 export function CharacterCreate() {
   const { createCharacter } = useGame();
-  const { user, config, signIn } = useAuth();
+  const { user, signIn } = useAuth();
   const [ign, setIgn] = useState('');
   const [classType, setClassType] = useState<ClassType>('SWORD');
   const [avatarId, setAvatarId] = useState('av-sword');
@@ -104,18 +104,16 @@ export function CharacterCreate() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="flex items-center gap-1.5 text-xs text-text">
-                    <Icon name="user" size={13} /> {user ? `เล่นออนไลน์: ${user.email}` : 'เล่นออนไลน์ด้วยบัญชี Google'}
+                    <Icon name="user" size={13} /> {user ? `เล่นออนไลน์: ${user.email}` : 'เล่นออนไลน์ด้วยบัญชีผู้เล่น'}
                   </p>
                   <p className="mt-0.5 text-[0.68rem] leading-snug text-faint">
                     {user
                       ? 'เซฟซิงก์กับฐานข้อมูลจริงอัตโนมัติ'
-                      : config.googleEnabled
-                        ? 'เซฟซิงก์ออนไลน์และขึ้นกระดานอันดับจริง หรือเล่นออฟไลน์ด้วยเซฟในเครื่อง'
-                        : 'ผู้ดูแลยังไม่ได้ตั้งค่า Google OAuth — เล่นด้วยเซฟในเครื่องได้'}
+                      : 'เซฟซิงก์ออนไลน์และขึ้นกระดานอันดับจริง หรือเล่นออฟไลน์ด้วยเซฟในเครื่อง'}
                   </p>
                 </div>
                 {!user ? (
-                  <Button size="sm" variant="secondary" onClick={signIn} disabled={!config.googleEnabled}>
+                  <Button size="sm" variant="secondary" onClick={signIn}>
                     เข้าสู่ระบบ
                   </Button>
                 ) : null}

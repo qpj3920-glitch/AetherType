@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, FormEvent } from 'react';
+import type { CompositionEvent, CSSProperties, FormEvent } from 'react';
 import type { BattleArenaProps, ClassType, EquippedSkins, LanguageMode } from './types';
 import { BattleEngine } from './game/engine';
 import type { BattleEvent, BattleSnapshot, CardId } from './game/engine';
@@ -461,6 +461,26 @@ interface Banner {
 
 const FIXED_STEP = 1 / 60;
 
+/** Thai Kedmanee layout by physical key, so Thai mode still works when the OS keyboard is set to English. */
+const KEDMANEE: Record<string, [string, string]> = {
+  Backquote: ['_', '%'], Digit1: ['ๅ', '+'], Digit2: ['/', '๑'], Digit3: ['-', '๒'], Digit4: ['ภ', '๓'],
+  Digit5: ['ถ', '๔'], Digit6: ['ุ', 'ู'], Digit7: ['ึ', '฿'], Digit8: ['ค', '๕'], Digit9: ['ต', '๖'],
+  Digit0: ['จ', '๗'], Minus: ['ข', '๘'], Equal: ['ช', '๙'],
+  KeyQ: ['ๆ', '๐'], KeyW: ['ไ', '"'], KeyE: ['ำ', 'ฎ'], KeyR: ['พ', 'ฑ'], KeyT: ['ะ', 'ธ'],
+  KeyY: ['ั', 'ํ'], KeyU: ['ี', '๊'], KeyI: ['ร', 'ณ'], KeyO: ['น', 'ฯ'], KeyP: ['ย', 'ญ'],
+  BracketLeft: ['บ', 'ฐ'], BracketRight: ['ล', ','], Backslash: ['ฃ', 'ฅ'],
+  KeyA: ['ฟ', 'ฤ'], KeyS: ['ห', 'ฆ'], KeyD: ['ก', 'ฏ'], KeyF: ['ด', 'โ'], KeyG: ['เ', 'ฌ'],
+  KeyH: ['้', '็'], KeyJ: ['่', '๋'], KeyK: ['า', 'ษ'], KeyL: ['ส', 'ศ'], Semicolon: ['ว', 'ซ'], Quote: ['ง', '.'],
+  KeyZ: ['ผ', '('], KeyX: ['ป', ')'], KeyC: ['แ', 'ฉ'], KeyV: ['อ', 'ฮ'], KeyB: ['ิ', 'ฺ'],
+  KeyN: ['ื', '์'], KeyM: ['ท', '?'], Comma: ['ม', 'ฒ'], Period: ['ใ', 'ฬ'], Slash: ['ฝ', 'ฦ'],
+};
+
+function thaiFromKeyEvent(event: KeyboardEvent): string | null {
+  if (event.key.length !== 1 || !/[\x21-\x7e]/.test(event.key)) return null;
+  const entry = KEDMANEE[event.code];
+  return entry ? entry[event.shiftKey ? 1 : 0] : null;
+}
+
 export function BattleArena({
   language,
   selectedClass,
@@ -496,6 +516,8 @@ export function BattleArena({
   const playerRef = useRef<HTMLDivElement>(null);
   const wordRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const debug = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug');
+  const [debugKey, setDebugKey] = useState('');
   const soundRef = useRef<SoundEngine | null>(null);
 
   useEffect(() => {
@@ -871,12 +893,24 @@ export function BattleArena({
         onExit();
         return;
       }
+      if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+
+      // Thai league with an English OS keyboard: translate the physical key to its Thai character.
+      const mapped = language === 'TH' ? thaiFromKeyEvent(event) : null;
+      if (mapped) {
+        event.preventDefault();
+        void soundRef.current?.unlock();
+        if (debug) setDebugKey(`${event.code} → ${mapped} (English keyboard)`);
+        engine.typeChar(mapped);
+        return;
+      }
+
       const target = event.target;
+      if (debug) setDebugKey(`key=${event.key} code=${event.code}`);
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
       if (target instanceof HTMLElement && (target.tagName === 'BUTTON' || target.tagName === 'A')) {
         return;
       }
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === ' ' || event.key === 'Backspace') event.preventDefault();
       if (event.key === 'Backspace') {
         void soundRef.current?.unlock();
@@ -890,7 +924,7 @@ export function BattleArena({
     };
     window.addEventListener('keydown', onKeyDown, { passive: false });
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [engine, onExit]);
+  }, [engine, onExit, language, debug]);
 
   const handleBeforeInput = (event: FormEvent<HTMLInputElement>) => {
     const native = event.nativeEvent as InputEvent;
@@ -904,13 +938,24 @@ export function BattleArena({
     } else if (native.inputType === 'insertFromPaste') {
       event.preventDefault();
     }
+    // insertCompositionText is left alone: it is committed in handleCompositionEnd.
   };
 
   const handleInput = (event: FormEvent<HTMLInputElement>) => {
+    const native = event.nativeEvent as InputEvent;
+    if (native.isComposing) return;
     const input = event.currentTarget;
     const value = input.value;
     input.value = '';
     for (const char of value) engine.typeChar(char);
+  };
+
+  const handleCompositionEnd = (event: CompositionEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const committed = event.data || input.value;
+    input.value = '';
+    void soundRef.current?.unlock();
+    for (const char of committed) engine.typeChar(char);
   };
 
   const toggleMuted = () => {
@@ -1139,6 +1184,13 @@ export function BattleArena({
           </div>
         </section>
 
+        {debug ? (
+          <pre
+            style={{ position: 'fixed', left: 8, bottom: 8, zIndex: 50, margin: 0, padding: '6px 8px', fontSize: 11, color: '#9fe', background: 'rgba(0,0,0,.75)', borderRadius: 6, pointerEvents: 'none' }}
+          >
+            {`last: ${debugKey || '-'}\ntarget: ${snap.target}\ntyped: ${snap.typed}\nphase: ${snap.phase} done:${snap.match.complete}`}
+          </pre>
+        ) : null}
         <canvas ref={canvasRef} className="arena__fx" aria-hidden="true" />
         <input
           ref={inputRef}
@@ -1148,6 +1200,7 @@ export function BattleArena({
           onChange={() => undefined}
           onBeforeInput={handleBeforeInput}
           onInput={handleInput}
+          onCompositionEnd={handleCompositionEnd}
           onPaste={(event) => event.preventDefault()}
           autoCapitalize="off"
           autoCorrect="off"

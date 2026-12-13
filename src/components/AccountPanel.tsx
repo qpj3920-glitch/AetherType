@@ -6,7 +6,7 @@ import { useAuth } from '../state/AuthContext';
 import type { ScreenId } from '../types';
 
 export function AccountPanel({ onNavigate }: { onNavigate?: (screen: ScreenId) => void }) {
-  const { status, user, config, error, signIn, signOut, clearError } = useAuth();
+  const { status, user, error, signIn, signOut, clearError } = useAuth();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
@@ -16,8 +16,6 @@ export function AccountPanel({ onNavigate }: { onNavigate?: (screen: ScreenId) =
     setBusy(false);
     toast.push({ tone: 'info', title: 'ออกจากระบบแล้ว', description: 'เซฟในเครื่องยังอยู่ครบ' });
   };
-
-  const disabled = !config.googleEnabled;
 
   return (
     <section className="panel p-4 sm:p-5" aria-label="บัญชีผู้เล่น">
@@ -36,7 +34,7 @@ export function AccountPanel({ onNavigate }: { onNavigate?: (screen: ScreenId) =
                 ? user.email
                 : status === 'offline'
                   ? 'เซิร์ฟเวอร์ออฟไลน์ — เล่นด้วยเซฟในเครื่องนี้'
-                  : 'เข้าสู่ระบบด้วย Google เพื่อเก็บเซฟและขึ้นกระดานอันดับจริง'}
+                  : 'เข้าสู่ระบบด้วยอีเมลเพื่อเก็บเซฟและขึ้นกระดานอันดับจริง'}
             </p>
             {user ? (
               <p className="mt-1 text-[0.68rem] text-faint">
@@ -59,8 +57,8 @@ export function AccountPanel({ onNavigate }: { onNavigate?: (screen: ScreenId) =
               </Button>
             </>
           ) : (
-            <Button size="sm" onClick={signIn} disabled={disabled}>
-              <Icon name="user" size={15} /> {config.googleEnabled ? 'เข้าสู่ระบบด้วย Google' : 'Google ยังไม่พร้อม'}
+            <Button size="sm" onClick={signIn} disabled={status === 'offline'}>
+              <Icon name="user" size={15} /> เข้าสู่ระบบ / สมัครสมาชิก
             </Button>
           )}
         </div>
@@ -78,11 +76,6 @@ export function AccountPanel({ onNavigate }: { onNavigate?: (screen: ScreenId) =
         </div>
       ) : null}
 
-      {!user && disabled ? (
-        <p className="mt-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-[0.7rem] leading-relaxed text-faint">
-          ผู้ดูแลต้องตั้งค่า GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET ให้เซิร์ฟเวอร์ก่อน จึงจะเปิดล็อกอิน Google ได้
-        </p>
-      ) : null}
     </section>
   );
 }
