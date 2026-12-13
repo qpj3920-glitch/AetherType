@@ -26,12 +26,12 @@ export const DEFAULT_EQUIPPED: EquippedSkins = {
   sfxSkinId: 'DEFAULT',
 };
 
-const VFX_IDS: VfxSkinId[] = [
+export const VFX_IDS: VfxSkinId[] = [
   'DEFAULT', 'SAKURA', 'LIGHTNING', 'INK', 'FROST', 'STARDUST', 'PHOENIX', 'VOID',
   'EMBER', 'LEAF', 'RAIN', 'DUST', 'BUBBLE', 'SPARKLE', 'PETALSTORM', 'ASH',
   'AURORA', 'OCEAN', 'PRISM', 'GALAXY', 'BLOODMOON', 'DRAGONFIRE', 'CELESTIAL', 'CHAOS',
 ];
-const SFX_IDS: SfxSkinId[] = [
+export const SFX_IDS: SfxSkinId[] = [
   'DEFAULT', 'MECH_BLUE', 'GUQIN', 'CRYSTAL', 'SWORD', 'BELL', 'DRUM', 'STORM',
   'FLUTE', 'ZITHER', 'THUNDER', 'HORN',
 ];

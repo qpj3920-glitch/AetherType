@@ -107,6 +107,7 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
     if (result.ok) {
       playRaritySlash(item.rarity);
       toast.push({ tone: 'success', title: `สวมใส่ ${item.nameTH} แล้ว` });
+      setActiveId(null);
     } else {
       toast.push({ tone: 'error', title: 'สวมใส่ไม่สำเร็จ', description: result.error });
     }

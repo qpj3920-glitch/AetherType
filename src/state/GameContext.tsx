@@ -26,6 +26,8 @@ import {
   persistProfile,
   SAVE_KEY,
   sanitizeProfile,
+  SFX_IDS,
+  VFX_IDS,
 } from '../lib/save';
 import { SHOP_ITEM_MAP } from '../lib/shop';
 import type {
@@ -89,8 +91,8 @@ const SLOT_CATEGORY: Record<Exclude<EquipSlot, 'vfxSkinId' | 'sfxSkinId'>, ShopC
   titleId: 'TITLE',
 };
 
-const VFX_VALUES = ['DEFAULT', 'SAKURA', 'LIGHTNING', 'INK'];
-const SFX_VALUES = ['DEFAULT', 'MECH_BLUE', 'GUQIN', 'CRYSTAL'];
+const VFX_VALUES = VFX_IDS;
+const SFX_VALUES = SFX_IDS;
 
 function initialState(): GameState {
   return { profile: loadProfile(), lastReport: null, storageError: false };
@@ -239,7 +241,7 @@ function applyBattle(
 function equipValue(profile: PlayerProfile, slot: EquipSlot, value: string): PlayerProfile | null {
   if (slot === 'vfxSkinId' || slot === 'sfxSkinId') {
     const allowed = slot === 'vfxSkinId' ? VFX_VALUES : SFX_VALUES;
-    if (!allowed.includes(value)) return null;
+    if (!(allowed as string[]).includes(value)) return null;
     if (value !== 'DEFAULT' && !profile.owned.includes(value)) return null;
     return { ...profile, equipped: { ...profile.equipped, [slot]: value } };
   }
@@ -475,7 +477,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (!profile) return { ok: false, error: 'ยังไม่มีตัวละคร' };
       if (slot === 'vfxSkinId' || slot === 'sfxSkinId') {
         const allowed = slot === 'vfxSkinId' ? VFX_VALUES : SFX_VALUES;
-        if (!allowed.includes(value)) return { ok: false, error: 'สกินนี้ไม่ถูกต้อง' };
+        if (!(allowed as string[]).includes(value)) return { ok: false, error: 'สกินนี้ไม่ถูกต้อง' };
         if (value !== 'DEFAULT' && !profile.owned.includes(value)) {
           return { ok: false, error: 'ยังไม่ได้ครอบครองสกินนี้' };
         }
