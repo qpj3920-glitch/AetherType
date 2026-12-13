@@ -110,7 +110,7 @@ export function Shop({ onNavigate }: { onNavigate: (screen: ScreenId) => void })
   };
 
   return (
-    <div className="space-y-6">
+    <div className="market-shell space-y-6" data-dialog-open={active ? 'true' : undefined}>
       <section className="relative overflow-hidden rounded-[26px] border border-line bg-surface">
         <img
           src={MARKET_HERO}
